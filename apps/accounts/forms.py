@@ -2,7 +2,7 @@
 
 from django import forms
 from django.contrib.auth import get_user_model
-from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 
 User = get_user_model()
 
@@ -22,6 +22,29 @@ class BootstrapFormMixin:
                 classes.append("is-invalid")
             widget.attrs["class"] = " ".join(classes)
             widget.attrs["aria-invalid"] = "true"
+
+
+class LoginForm(BootstrapFormMixin, AuthenticationForm):
+    """Authenticate a user with their username and password."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["username"].widget.attrs.update(
+            {
+                "class": "form-control",
+                "placeholder": "Enter your username",
+                "autocomplete": "username",
+                "autocapitalize": "none",
+                "spellcheck": "false",
+            }
+        )
+        self.fields["password"].widget.attrs.update(
+            {
+                "class": "form-control",
+                "placeholder": "Enter your password",
+                "autocomplete": "current-password",
+            }
+        )
 
 
 class RegistrationForm(BootstrapFormMixin, UserCreationForm):

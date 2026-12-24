@@ -5,16 +5,17 @@ from urllib.parse import urlsplit
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import REDIRECT_FIELD_NAME, login
+from django.contrib.auth import views as auth_views
 from django.shortcuts import redirect, resolve_url
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.generic import FormView
 
-from .forms import RegistrationForm
+from .forms import LoginForm, RegistrationForm
 
 # Account pages must never be used as ``next`` targets, otherwise a signed-in
 # user could be bounced between auth pages in a redirect loop.
-AUTH_REDIRECT_URL_NAMES = ("accounts:register",)
+AUTH_REDIRECT_URL_NAMES = ("accounts:login", "accounts:register", "accounts:logout")
 
 
 def get_safe_next_url(request, fallback=""):
@@ -27,6 +28,11 @@ def get_safe_next_url(request, fallback=""):
         request.POST.get(REDIRECT_FIELD_NAME) or request.GET.get(REDIRECT_FIELD_NAME) or ""
     ).strip()
     if not candidate:
+        return fallback
+
+    # Reject control characters (CR/LF, tabs, NUL, etc.) that URL parsers may
+    # silently strip or that could enable header injection.
+    if not candidate.isprintable():
         return fallback
 
     if not url_has_allowed_host_and_scheme(
@@ -73,3 +79,32 @@ class RegisterView(FormView):
             f"Welcome to LinkForge, {user.username}! Your account is ready.",
         )
         return redirect(self.get_success_url())
+
+
+class LoginView(auth_views.LoginView):
+    """Sign an existing user in, honoring only safe ``next`` destinations."""
+
+    template_name = "accounts/login.html"
+    form_class = LoginForm
+    redirect_authenticated_user = True
+
+    def get_redirect_url(self, request=None):
+        # Drop unsafe targets and account pages to prevent open redirects and loops.
+        return get_safe_next_url(request or self.request)
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, f"Welcome back, {form.get_user().username}!")
+        return response
+
+
+class LogoutView(auth_views.LogoutView):
+    """Sign out via POST and always return visitors to the public landing page."""
+
+    def get_success_url(self):
+        return resolve_url(settings.LOGOUT_REDIRECT_URL)
+
+    def post(self, request, *args, **kwargs):
+        response = super().post(request, *args, **kwargs)
+        messages.success(request, "You have been logged out successfully.")
+        return response

@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}Login — LinkForge{% endblock %}
+
+{% block meta_description %}Sign in to your LinkForge account to keep your short links, history, and settings in one place.{% endblock %}
+
+{% block body_class %}auth-page{% endblock %}
+
+{% block content %}
+<main id="main-content" class="auth-main">
+  <section class="auth-section" aria-labelledby="login-title">
+    <div class="container">
+      <div class="auth-shell">
+        <div class="auth-card auth-card--compact">
+          <header class="auth-card__header">
+            <span class="auth-card__icon" aria-hidden="true">
+              <svg class="icon" aria-hidden="true"><use href="#icon-log-in"></use></svg>
+            </span>
+            <p class="auth-card__eyebrow">Welcome back</p>
+            <h1 class="auth-card__title" id="login-title">Login to LinkForge.</h1>
+            <p class="auth-card__lead">
+              Enter your username and password to continue to your account.
+            </p>
+          </header>
+
+          <form method="post" action="{% url 'accounts:login' %}" class="auth-form" novalidate>
+            {% csrf_token %}
+            {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+
+            {% if form.non_field_errors %}
+              <div class="auth-alert" role="alert">
+                {% for error in form.non_field_errors %}
+                  <p class="mb-0">{{ error }}</p>
+                {% endfor %}
+              </div>
+            {% endif %}
+
+            <div class="auth-field">
+              <label class="form-label" for="{{ form.username.id_for_label }}">Username</label>
+              {{ form.username }}
+              {% for error in form.username.errors %}
+                <div class="invalid-feedback d-block" role="alert">{{ error }}</div>
+              {% endfor %}
+            </div>
+
+            <div class="auth-field">
+              <label class="form-label" for="{{ form.password.id_for_label }}">Password</label>
+              <div class="password-field" data-password-field>
+                {{ form.password }}
+                <button type="button" class="password-toggle" data-password-toggle="{{ form.password.id_for_label }}" aria-controls="{{ form.password.id_for_label }}" aria-pressed="false" aria-label="Show password">
+                  <svg class="icon icon--sm password-toggle__icon-show" aria-hidden="true"><use href="#icon-eye"></use></svg>
+                  <svg class="icon icon--sm password-toggle__icon-hide" aria-hidden="true"><use href="#icon-eye-off"></use></svg>
+                  <span class="password-toggle__text">Show</span>
+                </button>
+              </div>
+              {% for error in form.password.errors %}
+                <div class="invalid-feedback d-block" role="alert">{{ error }}</div>
+              {% endfor %}
+            </div>
+
+            <button type="submit" class="btn btn-brand btn-lg auth-submit">
+              Login
+              <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+            </button>
+          </form>
+
+          <p class="auth-switch">
+            New to LinkForge?
+            <a href="{% url 'accounts:register' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Create an account</a>
+          </p>
+
+          <p class="auth-trust">
+            <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-lock"></use></svg>
+            <span>Sign-in is protected by Django's secure session authentication.</span>
+          </p>
+        </div>
+
+        <p class="auth-footnote">&copy; {% now "Y" %} LinkForge. Built for clean, confident sharing.</p>
+      </div>
+    </div>
+  </section>
+</main>
+{% endblock %}

@@ -93,6 +93,11 @@
             </button>
           </form>
 
+          <p class="auth-switch">
+            Already have an account?
+            <a href="{% url 'accounts:login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Login</a>
+          </p>
+
           <p class="auth-trust">
             <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-lock"></use></svg>
             <span>Your password is hashed with Django's secure password hashing and is never stored in plain text.</span>
