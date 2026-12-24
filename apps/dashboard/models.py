@@ -1,1 +1,1 @@
-"""Dashboard models will be introduced in Phase IV."""
+"""Dashboard analytics reads ShortURL and Click directly; no dashboard models are defined."""

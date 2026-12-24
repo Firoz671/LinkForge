@@ -5,11 +5,13 @@ messy URLs into clean, memorable links with user accounts, owner-scoped link man
 reliable redirects, automatic click tracking, and a private dashboard with date-filtered
 analytics.
 
-> **Current status:** Phase IV — Dashboard & Analytics. Registration, login, logout, and account
-> profiles are live alongside short-link creation, editing, deletion, public redirects, click
-> tracking, and a protected link library. Signed-in users also have a personal dashboard overview,
-> date-filtered analytics with Chart.js visualizations and accessible fallbacks, and individual
-> link analytics, all scoped to their own links and clicks.
+> **Current status:** Phase V — Accessibility, Resilience, and UI Polish. Registration, login,
+> logout, account profiles, short-link creation and management, public redirects, click tracking,
+> a protected link library, a personal dashboard, date-filtered analytics with Chart.js
+> visualizations and accessible fallbacks, and individual link analytics are live. Phase V adds
+> branded error pages, accessible form error summaries and field associations, stronger focus and
+> typography contrast, clearer copy/submit/flash feedback, and shared form/dashboard helpers with
+> regression coverage.
 
 ## Tech Stack
 
@@ -32,6 +34,7 @@ analytics.
 | II | Authentication and user accounts (`apps.accounts`) | Complete |
 | III | URL shortening and click tracking (`apps.shortener`) | Complete |
 | IV | Dashboard and analytics (`apps.dashboard`) | Complete |
+| V | Accessibility, error pages, and UI polish | Complete |
 
 `apps.shortener` implements short links, destination validation, public redirects,
 owner-scoped link management, click tracking, admin integration, and three migrations.
@@ -40,6 +43,11 @@ visualizations with accessible server-rendered fallbacks, and per-link analytics
 aggregation over `ShortURL` and `Click`; it adds no models, migrations, or database indexes.
 `accounts` uses Django's built-in authentication system and built-in `User` model, so no custom
 user model is required.
+
+Phase V adds branded 400, 403, 403 (CSRF), 404, and 500 pages and consistent UI states across
+templates, shared form-validation and dashboard partial helpers, accessibility improvements, and
+proactive feedback for copy and submit interactions. It adds no runtime dependencies, models,
+migrations, or database indexes.
 
 ## Getting Started
 
@@ -149,6 +157,7 @@ LinkForge/
 │   └── wsgi.py
 ├── apps/
 │   ├── __init__.py
+│   ├── forms.py           # Shared Bootstrap form validation mixin
 │   ├── accounts/          # Authentication and user accounts
 │   │   ├── admin.py
 │   │   ├── apps.py
@@ -185,7 +194,14 @@ LinkForge/
 ├── templates/
 │   ├── base.html
 │   ├── home.html
+│   ├── 400.html
+│   ├── 403.html
+│   ├── 403_csrf.html
+│   ├── 404.html
+│   ├── 500.html
 │   ├── partials/
+│   │   ├── _error_page.html
+│   │   ├── _form_errors.html
 │   │   └── _icons.html
 │   ├── accounts/
 │   │   ├── login.html
@@ -196,7 +212,9 @@ LinkForge/
 │   │   ├── link_analytics.html
 │   │   ├── overview.html
 │   │   └── partials/
-│   │       └── _chart_scripts.html
+│   │       ├── _chart_scripts.html
+│   │       ├── _date_range_filter.html
+│   │       └── _trend_panel.html
 │   └── shortener/
 │       ├── link_confirm_delete.html
 │       ├── link_form.html
@@ -211,8 +229,11 @@ LinkForge/
 │       └── logo-mark.svg
 └── tests/
     ├── __init__.py
+    ├── test_accessibility.py
+    ├── test_error_pages.py
     ├── test_home.py
-    └── test_settings.py
+    ├── test_settings.py
+    └── test_ui_regressions.py
 ```
 
 Local-only files created during setup (`.env`, `.venv/`, `db.sqlite3`, `staticfiles/`, and tool
@@ -241,10 +262,12 @@ of the shared authentication-aware layout:
   live" list mentioning dashboard and click analytics, plus mobile navigation.
 
 The link library includes a "View analytics" header action, an Analytics action per link, and
-copy-to-clipboard buttons that use the Clipboard API with a fallback and show temporary "Copied"
-feedback. The UI respects reduced-motion preferences, includes a skip link, and maintains visible
-focus styles. Placement of the hero illustration and cards adapts across desktop, tablet, and
-mobile breakpoints.
+copy-to-clipboard buttons that use the Clipboard API with a focus-restoring fallback and show
+"Copied" or "Copy failed" feedback both visibly and through a dedicated polite live region. The
+UI respects reduced-motion preferences, includes a skip link, provides strong visible focus
+styles, and annotates pending form submissions with loading states and double-submit guards.
+Placement of the hero illustration and cards adapts across desktop, tablet, and mobile
+breakpoints.
 
 ## Authentication
 
@@ -275,7 +298,8 @@ built-in authentication system:
 - **Profile** is protected with `@login_required` and renders only the signed-in user's own
   username, email address, join date, and status. There is no lookup by user ID or query
   parameter, so other accounts cannot be viewed.
-- **Flash messages** confirm registration, login, and logout and are rendered in `base.html`.
+- **Flash messages** confirm registration, login, and logout and are rendered in `base.html`
+  with status or alert roles, atomic screen-reader announcements, and a labeled dismiss control.
 
 ### Security measures
 
@@ -464,6 +488,65 @@ Phase IV adds a private dashboard in `apps.dashboard` built on the existing `Sho
   `record_click()` keeps them in sync for normal redirects. Analytics are computed on request and
   are not cached or updated in real time beyond new redirects.
 
+## Accessibility, Resilience, and UI Polish (Phase V)
+
+Phase V improves accessibility, error handling, and interaction feedback across the existing
+pages without changing routes, data models, or runtime dependencies.
+
+### Branded error pages
+
+- Custom `400.html`, `403.html`, `403_csrf.html`, `404.html`, and `500.html` templates extend
+  `base.html` and share `templates/partials/_error_page.html`, so error responses keep the
+  LinkForge layout, navigation, and return-home actions.
+- Each page shows a plain-language title, next step, and trust note without exposing exception
+  messages, tracebacks, request details, submitted values, or other internal information when
+  `DEBUG=False`.
+- The 403 CSRF failure page explains that the form or security token could not be verified and
+  offers a safe way back without reflecting request data.
+
+### Accessible forms and feedback
+
+- `BootstrapFormMixin` in `apps/forms.py` marks only fields with field-level errors using
+  Bootstrap's `is-invalid` class and `aria-invalid="true"`; non-field-only errors leave individual
+  controls unmarked.
+- `templates/partials/_form_errors.html` renders one focusable error summary (`#error-summary`,
+  `role="alert"`, `tabindex="-1"`) above each invalid form. Field errors are listed as in-page
+  links to the corresponding controls, while non-field errors are shown without echoing passwords
+  or other sensitive submitted values.
+- Templates associate help text and field errors through `aria-describedby`, and per-field error
+  containers no longer duplicate live-region announcements. `static/js/main.js` moves focus to the
+  error summary after a failed submission so keyboard and screen-reader users hear it immediately.
+- Templates avoid positive `tabindex` values, inline event handlers, and `target="_blank"`, and
+  decorative SVG icons are hidden from assistive technology with `aria-hidden="true"`.
+- Success and informational flash messages use `role="status"` while error flashes use
+  `role="alert"`, both with `aria-atomic="true"` and a labeled dismiss button. A single visually
+  hidden `#status-announcer` polite live region on every page reports copy results and pending
+  submissions.
+
+### Focus, contrast, and typography
+
+- Global `:focus-visible` styles use a solid 3px indigo outline with a 3px offset, with
+  higher-specificity outlines for buttons, close buttons, form controls, navigation links, the
+  navbar brand, and the navbar toggler.
+- Focus outlines switch to white on the dark call-to-action panel and to dark red on danger
+  buttons. Form controls use stronger indigo focus borders and shadows, and invalid controls use a
+  dark red border, shadow, and outline instead of low-contrast Bootstrap red.
+- Authentication placeholders, call-to-action notes, light eyebrows, and secondary link metadata
+  use darker, higher-contrast colors. Typography is raised so no CSS font size falls below
+  `0.75rem` (12px).
+
+### Copy, submit, and motion feedback
+
+- Copy buttons keep an accessible label naming the short link, show visible "Copied" or
+  "Copy failed" feedback, announce results in the status region, update and restore `aria-label`,
+  and restore keyboard focus after the clipboard fallback runs.
+- Form submissions show pending labels and a spinner, set `aria-busy` on the form, disable submit
+  controls to prevent duplicate submissions, and reset when the page is restored from the browser
+  back-forward cache. `prefers-reduced-motion` disables the spinner animation.
+- Shared dashboard partials (`_date_range_filter.html` and `_trend_panel.html`) keep date-range
+  controls, custom-range forms, trend summaries, and charts consistent between the analytics
+  overview and link analytics.
+
 ## Development Checks
 
 Run the standard verification commands from the project root with the virtual environment
@@ -477,13 +560,14 @@ ruff check .
 ruff format --check .
 ```
 
-`makemigrations --check --dry-run` reports no changes: Phase IV adds no models or migrations, so
+`makemigrations --check --dry-run` reports no changes: Phase V adds no models or migrations, so
 the schema remains captured in `apps/shortener/migrations/0001_initial.py` through
 `0003_shorturl_click_count_click.py`. Alongside Django's built-in admin, auth, contenttypes,
 and sessions tables, the migrated schema contains `shortener_shorturl` and `shortener_click`.
-The current test suite contains 503 tests, including 124 dashboard tests, 212 shortener tests,
-and 156 accounts tests. Tests use a fast password hasher through `conftest.py` so auth tests
-stay quick; a dedicated test restores the production hasher list and verifies PBKDF2 hashing.
+The current test suite contains 563 tests: 124 dashboard tests, 212 shortener tests, 156 accounts
+tests, 27 UI regression tests, 21 accessibility tests, 12 error-page tests, 8 landing-page tests,
+and 3 settings tests. Tests use a fast password hasher through `conftest.py` so auth tests stay
+quick; a dedicated test restores the production hasher list and verifies PBKDF2 hashing.
 
 ## Phase I Implementation Summary
 
@@ -553,3 +637,21 @@ stay quick; a dedicated test restores the production hasher list and verifies PB
   end of Phase III), including 124 dashboard tests covering overview metrics, date-range
   validation, timezone boundaries, ownership isolation, query counts, charts, and fallbacks.
 - Ruff linting and formatting checks passing.
+
+## Phase V Implementation Summary
+
+- Branded 400, 403, 403 (CSRF), 404, and 500 pages sharing one accessible error-page partial,
+  with plain-language copy, safe actions, and no internal detail leakage under `DEBUG=False`.
+- Focusable form error summaries with field links, associated help text and error descriptions,
+  conditional `aria-invalid`/`is-invalid` states, and a shared `BootstrapFormMixin` plus shared
+  dashboard date-range and trend partials to remove duplicated template and validation logic.
+- Higher-contrast focus outlines, form states, placeholders, secondary text, and typography with
+  no CSS font size below `0.75rem`; reduced-motion support covers pending-button animation.
+- Accessible flash roles, per-link copy labels, visible and announced "Copied"/"Copy failed"
+  feedback with focus restoration, and pending submit labels with duplicate-submit guards.
+- No new dependencies, models, migrations, or database indexes; 563 automated pytest tests
+  (up from 503 at the end of Phase IV), including 27 UI regression tests, 21 rendered-accessibility
+  tests, and 12 error-page tests.
+- Ruff linting and formatting checks passing. Responsive behavior was verified through templates,
+  CSS, and automated tests rather than a browser automation tool; no browser automation suite is
+  included in the project.
