@@ -72,11 +72,15 @@ def assert_guest_ttl_refreshed(profile, *, client):
 # Guest library listing
 
 
-def test_guest_library_lists_only_own_links_without_analytics_links(client):
+def test_guest_library_lists_only_own_links_with_guest_analytics_links(client):
     registered = create_user()
-    create_link(registered, code="REG1234", destination="https://example.com/registered")
+    registered_link = create_link(
+        registered,
+        code="REG1234",
+        destination="https://example.com/registered",
+    )
     other_guest_client = Client()
-    create_guest(
+    _, other_guest_link = create_guest(
         other_guest_client,
         code="Other01",
         destination="https://example.com/other-guest",
@@ -86,7 +90,9 @@ def test_guest_library_lists_only_own_links_without_analytics_links(client):
         code="Guest01",
         destination="https://example.com/own-guest",
     )
-    create_link(profile.user, code="Guest02", destination="https://example.com/second")
+    second_link = create_link(
+        profile.user, code="Guest02", destination="https://example.com/second"
+    )
     raw_token = client.session[GUEST_TOKEN_SESSION_KEY]
 
     response = client.get(reverse("shortener:list"))
@@ -95,9 +101,7 @@ def test_guest_library_lists_only_own_links_without_analytics_links(client):
     assert response.status_code == 200
     assert "shortener/link_list.html" in [template.name for template in response.templates]
     listed = list(response.context["links"])
-    assert {link.pk for link in listed} == set(
-        ShortURL.objects.filter(owner=profile.user).values_list("pk", flat=True)
-    )
+    assert {link.pk for link in listed} == {own_link.pk, second_link.pk}
     assert "https://example.com/own-guest" in content
     assert "https://example.com/second" in content
     assert "https://example.com/registered" not in content
@@ -106,6 +110,11 @@ def test_guest_library_lists_only_own_links_without_analytics_links(client):
     assert 'href="/accounts/register/"' in content
     assert 'href="/dashboard/analytics/"' not in content
     assert f'href="/dashboard/links/{own_link.pk}/"' not in content
+    assert f'href="/links/{own_link.pk}/analytics/"' in content
+    assert f'href="/links/{second_link.pk}/analytics/"' in content
+    assert f'href="/links/{other_guest_link.pk}/analytics/"' not in content
+    assert f'href="/links/{registered_link.pk}/analytics/"' not in content
+    assert f'aria-label="View analytics for /{own_link.short_code}"' in content
     assert f'href="{reverse("shortener:edit", args=[own_link.pk])}"' in content
     assert f'href="{reverse("shortener:delete", args=[own_link.pk])}"' in content
     assert raw_token not in content

@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Min, Q, Sum
 from django.db.models.functions import Coalesce, TruncDate, TruncMonth
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -284,13 +284,18 @@ def get_distribution_summary(distribution, period_total_clicks):
     return "Click distribution: " + "; ".join(parts) + "."
 
 
-def get_dashboard_overview(user):
-    """Return lifetime link totals and the most recent links for ``user``."""
-    links = ShortURL.objects.filter(owner=user)
-    stats = links.aggregate(
+def get_lifetime_link_totals(user):
+    """Return lifetime link and click totals for ``user``'s library."""
+    return ShortURL.objects.filter(owner=user).aggregate(
         total_links=Count("id"),
         total_clicks=Coalesce(Sum("click_count"), 0),
     )
+
+
+def get_dashboard_overview(user):
+    """Return lifetime link totals and the most recent links for ``user``."""
+    links = ShortURL.objects.filter(owner=user)
+    stats = get_lifetime_link_totals(user)
     total_links = stats["total_links"]
     total_clicks = stats["total_clicks"]
     average_clicks = total_clicks / total_links if total_links else 0.0
@@ -391,3 +396,55 @@ def get_link_analytics(link, date_range):
         "peak": peak,
         "recent_clicks": recent_clicks,
     }
+
+
+def get_date_range_context(date_range):
+    """Return shared template context for a resolved analytics date range."""
+    return {
+        "date_range": date_range,
+        "granularity_label": (
+            "Monthly totals" if date_range.granularity == "month" else "Daily totals"
+        ),
+        "custom_start": date_range.start_date.isoformat() if date_range.is_custom else "",
+        "custom_end": date_range.end_date.isoformat() if date_range.is_custom else "",
+        "today_iso": timezone.localdate().isoformat(),
+        "timezone_name": timezone.get_current_timezone_name(),
+    }
+
+
+def build_link_analytics_context(
+    link,
+    query_params,
+    *,
+    analytics_url,
+    guest_analytics=False,
+):
+    """Build shared, owner-scoped analytics context for a single link."""
+    clicks = Click.objects.filter(short_url=link)
+
+    def get_earliest_click():
+        return clicks.aggregate(earliest=Min("clicked_at"))["earliest"]
+
+    date_range = resolve_date_range(
+        query_params,
+        earliest_click_provider=get_earliest_click,
+    )
+    analytics = get_link_analytics(link, date_range)
+    context = {}
+    context.update(analytics)
+    context.update(get_date_range_context(date_range))
+    context.update(
+        {
+            "link": link,
+            "peak_label": "Peak month" if date_range.granularity == "month" else "Peak day",
+            "trend_chart": build_trend_chart(analytics["trend_series"]),
+            "trend_summary": get_trend_summary(
+                analytics["trend_series"],
+                analytics["period_total_clicks"],
+                date_range.granularity,
+            ),
+            "date_filter_url": analytics_url,
+            "guest_analytics": guest_analytics,
+        }
+    )
+    return context

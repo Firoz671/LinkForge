@@ -1978,6 +1978,11 @@ svg {
   gap: 0.55rem;
 }
 
+.links-metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 1.75rem;
+}
+
 .links-list {
   display: grid;
   gap: 1rem;

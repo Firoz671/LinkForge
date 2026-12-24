@@ -2,6 +2,7 @@
 
 import re
 from html.parser import HTMLParser
+from unittest.mock import patch
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -135,6 +136,23 @@ def rendered_pages(client):
 
     for template_name in ERROR_TEMPLATES:
         pages[template_name] = render_to_string(template_name)
+
+    guest_client = Client()
+    with patch("apps.shortener.models.generate_short_code", return_value="GuestA1"):
+        response = guest_client.post(
+            reverse("shortener:create"),
+            {"destination_url": DESTINATION},
+        )
+    assert response.status_code == 302
+    guest_link = ShortURL.objects.get(short_code="GuestA1")
+    guest_link.record_click()
+    for name, url in {
+        "guest_links": reverse("shortener:list"),
+        "guest_link_analytics": reverse("shortener:analytics", args=[guest_link.pk]),
+    }.items():
+        response = guest_client.get(url)
+        assert response.status_code == 200
+        pages[name] = response.content.decode()
 
     user = create_user()
     link = create_link(user)

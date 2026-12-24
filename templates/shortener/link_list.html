@@ -48,6 +48,27 @@
           </div>
         </header>
 
+        {% if not user.is_authenticated %}
+          <section class="dashboard-metrics links-metrics" aria-label="Guest library lifetime totals">
+            <article class="dashboard-metric">
+              <span class="dashboard-metric__icon" aria-hidden="true">
+                <svg class="icon" aria-hidden="true"><use href="#icon-link"></use></svg>
+              </span>
+              <p class="dashboard-metric__label">Total links</p>
+              <p class="dashboard-metric__value">{{ total_links }}</p>
+              <p class="dashboard-metric__hint">Short links in this guest session</p>
+            </article>
+            <article class="dashboard-metric">
+              <span class="dashboard-metric__icon" aria-hidden="true">
+                <svg class="icon" aria-hidden="true"><use href="#icon-chart"></use></svg>
+              </span>
+              <p class="dashboard-metric__label">Total clicks</p>
+              <p class="dashboard-metric__value">{{ total_clicks }}</p>
+              <p class="dashboard-metric__hint">Successful redirects, all time</p>
+            </article>
+          </section>
+        {% endif %}
+
         {% if links %}
           <div class="links-list">
             {% for link in links %}
@@ -77,15 +98,18 @@
                   </div>
                   <div class="link-card__actions">
                     {% if user.is_authenticated %}
-                      <a
-                        class="link-card__action"
-                        href="{% url 'dashboard:link-detail' link.pk %}"
-                        aria-label="View analytics for /{{ link.short_code }}"
-                      >
-                        <svg class="icon icon--xs" aria-hidden="true"><use href="#icon-chart"></use></svg>
-                        Analytics
-                      </a>
+                      {% url 'dashboard:link-detail' link.pk as analytics_url %}
+                    {% else %}
+                      {% url 'shortener:analytics' link.pk as analytics_url %}
                     {% endif %}
+                    <a
+                      class="link-card__action"
+                      href="{{ analytics_url }}"
+                      aria-label="View analytics for /{{ link.short_code }}"
+                    >
+                      <svg class="icon icon--xs" aria-hidden="true"><use href="#icon-chart"></use></svg>
+                      Analytics
+                    </a>
                     <button
                       type="button"
                       class="link-card__action link-card__copy"

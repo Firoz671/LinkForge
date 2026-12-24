@@ -11,9 +11,20 @@ from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.views.decorators.http import require_safe
-from django.views.generic import CreateView, DeleteView, FormView, ListView, UpdateView
+from django.views.generic import (
+    CreateView,
+    DeleteView,
+    FormView,
+    ListView,
+    TemplateView,
+    UpdateView,
+)
 
 from apps.accounts.guest import refresh_guest_session
+from apps.dashboard.analytics import (
+    build_link_analytics_context,
+    get_lifetime_link_totals,
+)
 
 from .codes import ShortCodeGenerationError
 from .forms import GuestShortURLForm, ShortURLForm
@@ -59,6 +70,31 @@ class LinkListView(LinkOwnerRequiredMixin, ListView):
 
     def get_queryset(self):
         return self.get_owner_queryset()
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        if self.link_owner.is_guest:
+            context.update(get_lifetime_link_totals(self.link_owner.user))
+        return context
+
+
+class LinkAnalyticsView(LinkOwnerRequiredMixin, TemplateView):
+    """Show owner-scoped, date-filtered analytics for one link."""
+
+    template_name = "dashboard/link_analytics.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        link = get_object_or_404(self.get_owner_queryset(), pk=self.kwargs["pk"])
+        context.update(
+            build_link_analytics_context(
+                link,
+                self.request.GET,
+                analytics_url=reverse("shortener:analytics", args=[link.pk]),
+                guest_analytics=self.link_owner.is_guest,
+            )
+        )
+        return context
 
 
 class LinkCreationMixin:
