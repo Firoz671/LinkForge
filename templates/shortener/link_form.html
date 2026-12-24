@@ -70,8 +70,12 @@
             </div>
 
             <div class="link-form__actions">
-              <button type="submit" class="btn btn-brand btn-lg">
-                {% if object %}Save destination{% else %}Create short link{% endif %}
+              <button
+                type="submit"
+                class="btn btn-brand btn-lg"
+                data-pending-label="{% if object %}Saving...{% else %}Creating short link...{% endif %}"
+              >
+                <span data-submit-label>{% if object %}Save destination{% else %}Create short link{% endif %}</span>
                 <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
               </button>
               <a class="btn btn-ghost btn-lg" href="{% url 'shortener:list' %}">Cancel</a>

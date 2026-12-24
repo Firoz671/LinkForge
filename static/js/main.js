@@ -57,6 +57,21 @@
     });
   });
 
+  const statusAnnouncer = document.querySelector("[data-status-announcer]");
+  let announceTimer;
+
+  const announceStatus = (message) => {
+    if (!statusAnnouncer) {
+      return;
+    }
+
+    window.clearTimeout(announceTimer);
+    statusAnnouncer.textContent = "";
+    announceTimer = window.setTimeout(() => {
+      statusAnnouncer.textContent = message;
+    }, 50);
+  };
+
   const copyText = async (text) => {
     if (navigator.clipboard && window.isSecureContext) {
       try {
@@ -67,6 +82,7 @@
       }
     }
 
+    const previouslyFocused = document.activeElement;
     const textarea = document.createElement("textarea");
     textarea.value = text;
     textarea.setAttribute("readonly", "");
@@ -82,19 +98,66 @@
       copied = false;
     }
     textarea.remove();
+
+    if (
+      previouslyFocused instanceof HTMLElement &&
+      previouslyFocused !== document.body &&
+      document.contains(previouslyFocused)
+    ) {
+      previouslyFocused.focus({ preventScroll: true });
+    }
+
     return copied;
   };
 
   document.querySelectorAll("[data-copy-text]").forEach((button) => {
     const label = button.querySelector("[data-copy-label]");
     const originalLabel = label ? label.textContent : "";
+    const originalAriaLabel = button.getAttribute("aria-label") || "";
+    const copySubject = originalAriaLabel.replace(/^Copy\s+/i, "") || "short link";
     let resetTimer;
+
+    const restore = () => {
+      button.classList.remove("is-copied", "is-copy-error");
+      if (label) {
+        label.textContent = originalLabel;
+      }
+      if (originalAriaLabel) {
+        button.setAttribute("aria-label", originalAriaLabel);
+      }
+    };
+
+    const showResult = (copied) => {
+      window.clearTimeout(resetTimer);
+      button.classList.toggle("is-copied", copied);
+      button.classList.toggle("is-copy-error", !copied);
+      if (label) {
+        label.textContent = copied ? "Copied" : "Copy failed";
+      }
+      if (originalAriaLabel) {
+        button.setAttribute(
+          "aria-label",
+          copied
+            ? `Copied ${copySubject}`
+            : `Copy failed for ${copySubject}. Try again`
+        );
+      }
+      announceStatus(
+        copied
+          ? `Copied ${copySubject} to clipboard.`
+          : `Could not copy ${copySubject}. Try again or select the link manually.`
+      );
+      resetTimer = window.setTimeout(restore, copied ? 2000 : 3000);
+    };
 
     button.addEventListener("click", async () => {
       const text = button.getAttribute("data-copy-text") || "";
       if (!text) {
         return;
       }
+
+      window.clearTimeout(resetTimer);
+      restore();
 
       let copied = false;
       try {
@@ -103,22 +166,71 @@
         copied = false;
       }
 
-      if (!copied) {
-        return;
-      }
+      showResult(copied);
+    });
+  });
 
-      button.classList.add("is-copied");
-      if (label) {
-        label.textContent = "Copied";
-      }
+  document.querySelectorAll("form").forEach((form) => {
+    const buttonStates = Array.from(
+      form.querySelectorAll('button[type="submit"], input[type="submit"]')
+    ).map((button) => {
+      const label = button.querySelector("[data-submit-label]");
+      return {
+        button,
+        label,
+        originalLabel: label ? label.textContent : "",
+      };
+    });
 
-      window.clearTimeout(resetTimer);
-      resetTimer = window.setTimeout(() => {
-        button.classList.remove("is-copied");
+    if (!buttonStates.length) {
+      return;
+    }
+
+    let submitting = false;
+
+    const resetSubmitState = () => {
+      submitting = false;
+      form.removeAttribute("aria-busy");
+      form.classList.remove("is-submitting");
+      buttonStates.forEach(({ button, label, originalLabel }) => {
+        button.disabled = false;
+        button.classList.remove("is-pending");
         if (label) {
           label.textContent = originalLabel;
         }
-      }, 2000);
+      });
+    };
+
+    form.addEventListener("submit", (event) => {
+      if (submitting) {
+        event.preventDefault();
+        return;
+      }
+
+      submitting = true;
+      form.setAttribute("aria-busy", "true");
+      form.classList.add("is-submitting");
+
+      let pendingMessage = "";
+      buttonStates.forEach(({ button, label }) => {
+        const pendingLabel = button.getAttribute("data-pending-label");
+        button.disabled = true;
+        button.classList.add("is-pending");
+        if (label && pendingLabel) {
+          label.textContent = pendingLabel;
+          pendingMessage = pendingLabel;
+        }
+      });
+
+      if (pendingMessage) {
+        announceStatus(pendingMessage);
+      }
+    });
+
+    window.addEventListener("pageshow", () => {
+      if (submitting) {
+        resetSubmitState();
+      }
     });
   });
 })();

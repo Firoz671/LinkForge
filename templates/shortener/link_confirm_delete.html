@@ -45,9 +45,9 @@
           <form method="post" action="{% url 'shortener:delete' link.pk %}" class="delete-form">
             {% csrf_token %}
             <div class="link-form__actions">
-              <button type="submit" class="btn btn-danger btn-lg">
+              <button type="submit" class="btn btn-danger btn-lg" data-pending-label="Deleting...">
                 <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-trash"></use></svg>
-                Delete short link
+                <span data-submit-label>Delete short link</span>
               </button>
               <a class="btn btn-ghost btn-lg" href="{% url 'shortener:list' %}">Cancel</a>
             </div>
