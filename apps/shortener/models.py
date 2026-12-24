@@ -3,6 +3,7 @@
 from django.conf import settings
 from django.core.validators import RegexValidator
 from django.db import IntegrityError, models, transaction
+from django.db.models import F
 
 from .codes import (
     MAX_CODE_GENERATION_ATTEMPTS,
@@ -64,6 +65,7 @@ class ShortURL(models.Model):
         unique=True,
         validators=[short_code_validator],
     )
+    click_count = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -80,3 +82,32 @@ class ShortURL(models.Model):
 
     def __str__(self):
         return f"{self.short_code} -> {self.destination_url}"
+
+    def record_click(self):
+        """Atomically record a click and increment the stored click count."""
+        with transaction.atomic():
+            Click.objects.create(short_url=self)
+            type(self).objects.filter(pk=self.pk).update(click_count=F("click_count") + 1)
+
+
+class Click(models.Model):
+    """A single successful visit to a short link."""
+
+    short_url = models.ForeignKey(
+        ShortURL,
+        on_delete=models.CASCADE,
+        related_name="clicks",
+    )
+    clicked_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-clicked_at"]
+        indexes = [
+            models.Index(
+                fields=["short_url", "-clicked_at"],
+                name="click_shorturl_clicked_idx",
+            )
+        ]
+
+    def __str__(self):
+        return f"Click on {self.short_url.short_code} at {self.clicked_at}"

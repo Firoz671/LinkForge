@@ -68,6 +68,9 @@ def redirect_short_url(request, short_code):
     except ValidationError as exc:
         raise Http404("Short link destination is invalid.") from exc
 
+    if request.method == "GET":
+        link.record_click()
+
     response = HttpResponseRedirect(link.destination_url)
     response["Cache-Control"] = "no-store"
     return response

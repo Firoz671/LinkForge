@@ -1798,6 +1798,18 @@ svg {
   letter-spacing: 0.03em;
 }
 
+.link-card__clicks {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--lf-indigo-700);
+  font-weight: 700;
+}
+
+.link-card__clicks .icon {
+  color: var(--lf-indigo-600);
+}
+
 .links-empty {
   display: flex;
   flex-direction: column;

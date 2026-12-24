@@ -21,7 +21,7 @@ from apps.shortener.codes import (
     generate_short_code,
 )
 from apps.shortener.forms import ShortURLForm
-from apps.shortener.models import ShortURL
+from apps.shortener.models import Click, ShortURL
 from apps.shortener.validators import (
     MAX_DESTINATION_URL_LENGTH,
     validate_destination_url,
@@ -261,6 +261,8 @@ def test_short_url_is_registered_in_admin():
     model_admin = admin.site._registry[ShortURL]
     assert "created_at" in model_admin.readonly_fields
     assert "updated_at" in model_admin.readonly_fields
+    assert "click_count" in model_admin.readonly_fields
+    assert "click_count" in model_admin.list_display
 
 
 # Destination URL validation
@@ -900,3 +902,211 @@ def test_list_escapes_user_controlled_destination(client):
     assert response.status_code == 200
     assert "<script>alert(1)</script>" not in content
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in content
+
+
+# Click tracking
+
+
+def test_short_url_click_count_defaults_to_zero():
+    link = create_link(create_user())
+    field = ShortURL._meta.get_field("click_count")
+
+    assert link.click_count == 0
+    assert field.default == 0
+
+
+def test_click_model_links_to_short_url_with_aware_timestamp():
+    link = create_link(create_user())
+
+    click = Click.objects.create(short_url=link)
+
+    assert click.short_url == link
+    assert click.short_url_id == link.pk
+    assert click.clicked_at is not None
+    assert timezone.is_aware(click.clicked_at)
+    assert str(click) == f"Click on {link.short_code} at {click.clicked_at}"
+
+
+def test_click_is_registered_in_admin_as_read_only():
+    assert Click in admin.site._registry
+    model_admin = admin.site._registry[Click]
+
+    assert set(model_admin.readonly_fields) == {"short_url", "clicked_at"}
+    assert model_admin.has_add_permission(None) is False
+    assert model_admin.has_change_permission(None) is False
+    assert model_admin.has_delete_permission(None) is False
+
+
+def test_get_redirect_records_click_and_increments_count(client):
+    link = create_link(create_user(), code="Ab12Cd9")
+
+    response = client.get("/Ab12Cd9")
+
+    link.refresh_from_db()
+    click = Click.objects.get(short_url=link)
+    assert response.status_code == 302
+    assert response["Location"] == DESTINATION
+    assert response["Cache-Control"] == "no-store"
+    assert link.click_count == 1
+    assert click.short_url_id == link.pk
+    assert timezone.is_aware(click.clicked_at)
+
+
+def test_repeated_get_redirects_accumulate_clicks_and_click_records(client):
+    link = create_link(create_user(), code="Ab12Cd9")
+
+    for _ in range(3):
+        response = client.get("/Ab12Cd9")
+        assert response.status_code == 302
+
+    link.refresh_from_db()
+    assert link.click_count == 3
+    assert link.clicks.count() == 3
+    assert Click.objects.count() == 3
+
+
+def test_click_counts_are_isolated_per_link(client):
+    owner = create_user()
+    first = create_link(owner, code="FIRST12")
+    second = create_link(owner, code="SECND12")
+
+    client.get("/FIRST12")
+    client.get("/FIRST12")
+    client.get("/SECND12")
+
+    first.refresh_from_db()
+    second.refresh_from_db()
+    assert first.click_count == 2
+    assert second.click_count == 1
+    assert first.clicks.count() == 2
+    assert second.clicks.count() == 1
+
+
+def test_head_redirect_does_not_increment_clicks(client):
+    link = create_link(create_user(), code="Ab12Cd9")
+
+    response = client.head("/Ab12Cd9")
+
+    link.refresh_from_db()
+    assert response.status_code == 302
+    assert response["Location"] == DESTINATION
+    assert response["Cache-Control"] == "no-store"
+    assert link.click_count == 0
+    assert Click.objects.count() == 0
+
+    client.get("/Ab12Cd9")
+    link.refresh_from_db()
+    assert link.click_count == 1
+    assert Click.objects.count() == 1
+
+
+def test_unsafe_methods_do_not_increment_clicks(client):
+    link = create_link(create_user(), code="Ab12Cd9")
+
+    response = client.post("/Ab12Cd9")
+
+    link.refresh_from_db()
+    assert response.status_code == 405
+    assert link.click_count == 0
+    assert Click.objects.count() == 0
+
+
+def test_unknown_or_malformed_paths_do_not_record_clicks(client):
+    assert client.get("/Zz99Zz9").status_code == 404
+    assert client.get("/Ab12Cd9/").status_code == 404
+    assert Click.objects.count() == 0
+
+
+def test_invalid_stored_destination_does_not_record_click(client):
+    link = create_link(create_user(), code="Ab12Cd9")
+    ShortURL.objects.filter(pk=link.pk).update(destination_url="javascript:alert(1)")
+
+    response = client.get("/Ab12Cd9")
+
+    link.refresh_from_db()
+    assert response.status_code == 404
+    assert link.click_count == 0
+    assert Click.objects.count() == 0
+
+
+def test_record_click_uses_f_expression_for_stale_instances():
+    link = create_link(create_user(), code="Ab12Cd9")
+    first_copy = ShortURL.objects.get(pk=link.pk)
+    second_copy = ShortURL.objects.get(pk=link.pk)
+
+    first_copy.record_click()
+    second_copy.record_click()
+
+    link.refresh_from_db()
+    assert link.click_count == 2
+    assert Click.objects.count() == 2
+
+
+def test_record_click_rolls_back_if_click_insert_fails():
+    link = create_link(create_user(), code="Ab12Cd9")
+
+    with patch(
+        "apps.shortener.models.Click.objects.create",
+        side_effect=RuntimeError("insert failed"),
+    ):
+        with pytest.raises(RuntimeError, match="insert failed"):
+            link.record_click()
+
+    link.refresh_from_db()
+    assert link.click_count == 0
+    assert Click.objects.count() == 0
+
+
+def test_record_click_rolls_back_click_row_if_counter_update_fails():
+    link = create_link(create_user(), code="Ab12Cd9")
+
+    with patch.object(
+        ShortURL.objects,
+        "filter",
+        side_effect=RuntimeError("update failed"),
+    ):
+        with pytest.raises(RuntimeError, match="update failed"):
+            link.record_click()
+
+    link.refresh_from_db()
+    assert link.click_count == 0
+    assert Click.objects.count() == 0
+
+
+def test_list_displays_click_counts(client):
+    owner = login_user(client)
+    create_link(owner, code="Ab12Cd9")
+
+    initial = client.get(reverse("shortener:list"))
+    assert "0 clicks" in initial.content.decode()
+
+    client.get("/Ab12Cd9")
+    once = client.get(reverse("shortener:list"))
+    assert "1 click" in once.content.decode()
+    assert "1 clicks" not in once.content.decode()
+
+    client.get("/Ab12Cd9")
+    twice = client.get(reverse("shortener:list"))
+    assert "2 clicks" in twice.content.decode()
+
+
+def test_deleting_short_url_cascades_clicks():
+    link = create_link(create_user(), code="Ab12Cd9")
+    link.record_click()
+    link.record_click()
+    assert Click.objects.count() == 2
+
+    link.delete()
+
+    assert Click.objects.count() == 0
+
+
+def test_clicks_are_ordered_newest_first():
+    link = create_link(create_user(), code="Ab12Cd9")
+    older = Click.objects.create(short_url=link)
+    newer = Click.objects.create(short_url=link)
+    now = timezone.now()
+    Click.objects.filter(pk=older.pk).update(clicked_at=now - timedelta(minutes=5))
+    Click.objects.filter(pk=newer.pk).update(clicked_at=now)
+
+    assert list(link.clicks.all()) == [newer, older]
