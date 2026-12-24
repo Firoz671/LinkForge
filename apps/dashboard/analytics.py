@@ -1,11 +1,240 @@
 """Analytics queries for the LinkForge dashboard."""
 
-from django.db.models import Count, Sum
-from django.db.models.functions import Coalesce
+import re
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
 
-from apps.shortener.models import ShortURL
+from django.db.models import Count, Q, Sum
+from django.db.models.functions import Coalesce, TruncDate, TruncMonth
+from django.utils import timezone
+from django.utils.formats import date_format
+
+from apps.shortener.models import Click, ShortURL
 
 RECENT_LINKS_LIMIT = 5
+TOP_LINKS_LIMIT = 5
+DEFAULT_RANGE = "30d"
+PRESET_RANGES = {"7d": 7, "30d": 30, "90d": 90}
+ALL_TIME_RANGE = "all"
+MAX_CUSTOM_RANGE_DAYS = 366
+MONTHLY_THRESHOLD_DAYS = 90
+
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+@dataclass(frozen=True)
+class DateRange:
+    """Resolved analytics date range in the active Django timezone."""
+
+    start_date: date
+    end_date: date
+    granularity: str = "day"
+    selected: str = DEFAULT_RANGE
+    is_custom: bool = False
+    notice: str = ""
+
+    @property
+    def start_dt(self):
+        """Return the inclusive start as an aware local-midnight datetime."""
+        return _local_midnight(self.start_date)
+
+    @property
+    def end_dt(self):
+        """Return the exclusive end as an aware local-midnight datetime."""
+        return _local_midnight(self.end_date + timedelta(days=1))
+
+    @property
+    def span_days(self):
+        return (self.end_date - self.start_date).days + 1
+
+
+def _local_midnight(value):
+    return timezone.make_aware(
+        datetime.combine(value, time.min),
+        timezone.get_current_timezone(),
+    )
+
+
+def _parse_iso_date(value):
+    if not _ISO_DATE_RE.fullmatch(value):
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def _preset_range(selected, today, *, notice=""):
+    days = PRESET_RANGES[selected]
+    return DateRange(
+        start_date=today - timedelta(days=days - 1),
+        end_date=today,
+        granularity="day",
+        selected=selected,
+        is_custom=False,
+        notice=notice,
+    )
+
+
+def _default_range(today, notice=""):
+    return _preset_range(DEFAULT_RANGE, today, notice=notice)
+
+
+def _resolve_custom_range(raw_start, raw_end, today):
+    if not raw_start or not raw_end:
+        return (
+            None,
+            "Enter both a start date and an end date to use a custom range. "
+            "Showing the last 30 days instead.",
+        )
+
+    start = _parse_iso_date(raw_start)
+    end = _parse_iso_date(raw_end)
+    if start is None or end is None:
+        return (
+            None,
+            "Dates must use the YYYY-MM-DD format. Showing the last 30 days instead.",
+        )
+    if start > end:
+        return (
+            None,
+            "The start date must be on or before the end date. Showing the last 30 days instead.",
+        )
+    if end > today:
+        return (
+            None,
+            "The end date cannot be in the future. Showing the last 30 days instead.",
+        )
+    if (end - start).days + 1 > MAX_CUSTOM_RANGE_DAYS:
+        return (
+            None,
+            f"Custom date ranges can span at most {MAX_CUSTOM_RANGE_DAYS} days. "
+            "Showing the last 30 days instead.",
+        )
+    return (
+        DateRange(
+            start_date=start,
+            end_date=end,
+            granularity="day",
+            selected="custom",
+            is_custom=True,
+        ),
+        "",
+    )
+
+
+def resolve_date_range(query_params, *, earliest_click_provider, today=None):
+    """Resolve dashboard date filters, falling back to the last 30 days.
+
+    A valid custom range takes precedence. Invalid, partial, reversed, future,
+    or excessive ranges fall back to 30 days with a user-facing notice.
+    """
+    today = today or timezone.localdate()
+    raw_start = (query_params.get("start") or "").strip()
+    raw_end = (query_params.get("end") or "").strip()
+
+    if raw_start or raw_end:
+        resolved, notice = _resolve_custom_range(raw_start, raw_end, today)
+        if resolved is not None:
+            return resolved
+        return _default_range(today, notice)
+
+    raw_range = (query_params.get("range") or "").strip()
+    if raw_range in PRESET_RANGES:
+        return _preset_range(raw_range, today)
+    if raw_range == ALL_TIME_RANGE:
+        earliest = earliest_click_provider()
+        if earliest is None:
+            return DateRange(
+                start_date=today,
+                end_date=today,
+                granularity="day",
+                selected=ALL_TIME_RANGE,
+                is_custom=False,
+            )
+        if timezone.is_aware(earliest):
+            earliest_date = timezone.localtime(earliest).date()
+        else:
+            earliest_date = earliest.date()
+        if earliest_date > today:
+            earliest_date = today
+        span_days = (today - earliest_date).days + 1
+        return DateRange(
+            start_date=earliest_date,
+            end_date=today,
+            granularity="month" if span_days > MONTHLY_THRESHOLD_DAYS else "day",
+            selected=ALL_TIME_RANGE,
+            is_custom=False,
+        )
+    if raw_range:
+        return _default_range(
+            today,
+            "Unknown date range. Showing the last 30 days instead.",
+        )
+    return _default_range(today)
+
+
+def _period_key(value):
+    if isinstance(value, datetime):
+        return value.date()
+    return value
+
+
+def _next_month(value):
+    if value.month == 12:
+        return date(value.year + 1, 1, 1)
+    return date(value.year, value.month + 1, 1)
+
+
+def get_click_trend(clicks, date_range):
+    """Aggregate clicks into zero-filled day or month buckets for ``date_range``."""
+    trunc = TruncMonth if date_range.granularity == "month" else TruncDate
+    tz = timezone.get_current_timezone()
+    rows = (
+        clicks.filter(
+            clicked_at__gte=date_range.start_dt,
+            clicked_at__lt=date_range.end_dt,
+        )
+        .annotate(period=trunc("clicked_at", tzinfo=tz))
+        .values("period")
+        .annotate(total=Count("id"))
+        .order_by("period")
+    )
+    counts = {_period_key(row["period"]): row["total"] for row in rows}
+
+    series = []
+    if date_range.granularity == "month":
+        cursor = date_range.start_date.replace(day=1)
+        last_month = date_range.end_date.replace(day=1)
+        while cursor <= last_month:
+            series.append(
+                {
+                    "date": cursor.isoformat(),
+                    "label": date_format(cursor, "M Y"),
+                    "full_label": date_format(cursor, "F Y"),
+                    "count": counts.get(cursor, 0),
+                }
+            )
+            cursor = _next_month(cursor)
+    else:
+        cursor = date_range.start_date
+        while cursor <= date_range.end_date:
+            series.append(
+                {
+                    "date": cursor.isoformat(),
+                    "label": date_format(cursor, "M j"),
+                    "full_label": date_format(cursor, "M j, Y"),
+                    "count": counts.get(cursor, 0),
+                }
+            )
+            cursor += timedelta(days=1)
+    return series
+
+
+def _share_percent(value, total):
+    if not total:
+        return 0.0
+    return round(value * 100 / total, 1)
 
 
 def get_dashboard_overview(user):
@@ -25,4 +254,71 @@ def get_dashboard_overview(user):
         "total_clicks": total_clicks,
         "average_clicks": average_clicks,
         "recent_links": recent_links,
+    }
+
+
+def get_analytics_overview(user, date_range):
+    """Return date-filtered click analytics for ``user``."""
+    links = ShortURL.objects.filter(owner=user)
+    trend_series = get_click_trend(
+        Click.objects.filter(short_url__owner=user),
+        date_range,
+    )
+    period_total_clicks = sum(point["count"] for point in trend_series)
+
+    link_rows = list(
+        links.annotate(
+            period_clicks=Count(
+                "clicks",
+                filter=Q(
+                    clicks__clicked_at__gte=date_range.start_dt,
+                    clicks__clicked_at__lt=date_range.end_dt,
+                ),
+            )
+        ).order_by("-period_clicks", "created_at", "pk")
+    )
+    positive_links = [link for link in link_rows if link.period_clicks > 0]
+
+    top_links = []
+    for link in positive_links[:TOP_LINKS_LIMIT]:
+        top_links.append(
+            {
+                "pk": link.pk,
+                "short_code": link.short_code,
+                "destination_url": link.destination_url,
+                "clicks": link.period_clicks,
+                "lifetime_clicks": link.click_count,
+                "share_percent": _share_percent(link.period_clicks, period_total_clicks),
+            }
+        )
+
+    distribution = [
+        {
+            "label": f"/{link['short_code']}",
+            "short_code": link["short_code"],
+            "clicks": link["clicks"],
+            "share_percent": link["share_percent"],
+            "is_other": False,
+        }
+        for link in top_links
+    ]
+    other_clicks = sum(link.period_clicks for link in positive_links[TOP_LINKS_LIMIT:])
+    if other_clicks:
+        distribution.append(
+            {
+                "label": "Other links",
+                "short_code": None,
+                "clicks": other_clicks,
+                "share_percent": _share_percent(other_clicks, period_total_clicks),
+                "is_other": True,
+            }
+        )
+
+    return {
+        "trend_series": trend_series,
+        "period_total_clicks": period_total_clicks,
+        "total_links": len(link_rows),
+        "active_links_count": len(positive_links),
+        "top_links": top_links,
+        "distribution": distribution,
     }

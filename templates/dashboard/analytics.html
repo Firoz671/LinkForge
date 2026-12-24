@@ -1,0 +1,311 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics — LinkForge{% endblock %}
+
+{% block meta_description %}Explore click trends, link distribution, and your most-clicked short links with LinkForge analytics.{% endblock %}
+
+{% block body_class %}dashboard-page{% endblock %}
+
+{% block content %}
+<main id="main-content" class="dashboard-main">
+  <section class="dashboard-section" aria-labelledby="analytics-title">
+    <div class="container">
+      <div class="dashboard-shell">
+        <header class="dashboard-header">
+          <div class="dashboard-header__copy">
+            <span class="links-card__icon" aria-hidden="true">
+              <svg class="icon" aria-hidden="true"><use href="#icon-chart"></use></svg>
+            </span>
+            <p class="links-eyebrow">Analytics</p>
+            <h1 class="links-title" id="analytics-title">Click analytics.</h1>
+            <p class="links-lead">
+              See how your short links perform over time. Analytics count successful redirects
+              recorded for your links only, with no personal or device tracking.
+            </p>
+          </div>
+          <div class="dashboard-header__actions">
+            <a class="btn btn-ghost btn-lg" href="{% url 'dashboard:overview' %}">Dashboard</a>
+            <a class="btn btn-brand btn-lg" href="{% url 'shortener:create' %}">
+              Shorten a URL
+              <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+            </a>
+          </div>
+        </header>
+
+        <section class="dashboard-panel dashboard-filter" aria-labelledby="date-range-title">
+          <div class="dashboard-filter__header">
+            <div>
+              <p class="dashboard-panel__eyebrow">Date range</p>
+              <h2 class="dashboard-panel__title" id="date-range-title">Filter your analytics</h2>
+            </div>
+            <p class="dashboard-filter__summary">
+              {% if date_range.selected == "all" %}All time{% else %}Showing{% endif %}
+              <strong>{{ date_range.start_date|date:"M j, Y" }}</strong>
+              {% if date_range.start_date != date_range.end_date %}
+                to <strong>{{ date_range.end_date|date:"M j, Y" }}</strong>
+              {% endif %}
+              <span aria-hidden="true">&middot;</span>
+              {{ granularity_label }}
+            </p>
+          </div>
+
+          {% if date_range.notice %}
+            <div class="dashboard-notice" role="alert">
+              <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-shield"></use></svg>
+              <span>{{ date_range.notice }}</span>
+            </div>
+          {% endif %}
+
+          <div class="dashboard-filter__controls">
+            <div class="dashboard-filter__presets" role="group" aria-label="Preset date ranges">
+              <a
+                class="dashboard-preset{% if date_range.selected == '7d' %} is-active{% endif %}"
+                href="{% url 'dashboard:analytics' %}?range=7d"
+                {% if date_range.selected == "7d" %}aria-current="true"{% endif %}
+              >7 days</a>
+              <a
+                class="dashboard-preset{% if date_range.selected == '30d' %} is-active{% endif %}"
+                href="{% url 'dashboard:analytics' %}?range=30d"
+                {% if date_range.selected == "30d" %}aria-current="true"{% endif %}
+              >30 days</a>
+              <a
+                class="dashboard-preset{% if date_range.selected == '90d' %} is-active{% endif %}"
+                href="{% url 'dashboard:analytics' %}?range=90d"
+                {% if date_range.selected == "90d" %}aria-current="true"{% endif %}
+              >90 days</a>
+              <a
+                class="dashboard-preset{% if date_range.selected == 'all' %} is-active{% endif %}"
+                href="{% url 'dashboard:analytics' %}?range=all"
+                {% if date_range.selected == "all" %}aria-current="true"{% endif %}
+              >All time</a>
+            </div>
+
+            <form
+              class="dashboard-custom-range"
+              method="get"
+              action="{% url 'dashboard:analytics' %}"
+              aria-label="Custom date range"
+            >
+              <div class="dashboard-custom-range__field">
+                <label for="analytics-start-date">Start date</label>
+                <input
+                  class="form-control"
+                  type="date"
+                  id="analytics-start-date"
+                  name="start"
+                  value="{{ custom_start }}"
+                  max="{{ today_iso }}"
+                >
+              </div>
+              <div class="dashboard-custom-range__field">
+                <label for="analytics-end-date">End date</label>
+                <input
+                  class="form-control"
+                  type="date"
+                  id="analytics-end-date"
+                  name="end"
+                  value="{{ custom_end }}"
+                  max="{{ today_iso }}"
+                >
+              </div>
+              <button type="submit" class="btn btn-brand">Apply custom range</button>
+            </form>
+          </div>
+        </section>
+
+        <section class="dashboard-metrics" aria-label="Analytics summary for the selected range">
+          <article class="dashboard-metric">
+            <span class="dashboard-metric__icon" aria-hidden="true">
+              <svg class="icon" aria-hidden="true"><use href="#icon-chart"></use></svg>
+            </span>
+            <p class="dashboard-metric__label">Clicks in range</p>
+            <p class="dashboard-metric__value">{{ period_total_clicks }}</p>
+            <p class="dashboard-metric__hint">Recorded redirects in this date range</p>
+          </article>
+          <article class="dashboard-metric">
+            <span class="dashboard-metric__icon" aria-hidden="true">
+              <svg class="icon" aria-hidden="true"><use href="#icon-link"></use></svg>
+            </span>
+            <p class="dashboard-metric__label">Links with clicks</p>
+            <p class="dashboard-metric__value">{{ active_links_count }}</p>
+            <p class="dashboard-metric__hint">Links clicked at least once in this range</p>
+          </article>
+          <article class="dashboard-metric">
+            <span class="dashboard-metric__icon" aria-hidden="true">
+              <svg class="icon" aria-hidden="true"><use href="#icon-bolt"></use></svg>
+            </span>
+            <p class="dashboard-metric__label">Top link</p>
+            {% if top_links %}
+              <p class="dashboard-metric__value dashboard-metric__value--compact">/{{ top_links.0.short_code }}</p>
+              <p class="dashboard-metric__hint">{{ top_links.0.clicks }} click{{ top_links.0.clicks|pluralize }} in this range</p>
+            {% else %}
+              <p class="dashboard-metric__value dashboard-metric__value--compact">&mdash;</p>
+              <p class="dashboard-metric__hint">No clicks recorded in this range</p>
+            {% endif %}
+          </article>
+        </section>
+
+        {% if period_total_clicks %}
+          <div class="dashboard-stack">
+            <section class="dashboard-panel" aria-labelledby="trend-title">
+              <div class="dashboard-panel__header">
+                <div>
+                  <p class="dashboard-panel__eyebrow">Click trend</p>
+                  <h2 class="dashboard-panel__title" id="trend-title">Clicks over time</h2>
+                </div>
+              </div>
+              <p class="dashboard-panel__lead">
+                {{ period_total_clicks }} click{{ period_total_clicks|pluralize }} recorded across
+                {{ trend_series|length }} {{ date_range.granularity }} bucket{{ trend_series|length|pluralize }},
+                zero-filled for periods without clicks.
+              </p>
+              <details class="dashboard-data">
+                <summary>View click trend data table</summary>
+                <div class="table-responsive">
+                  <table class="table dashboard-table align-middle mb-0">
+                    <caption class="visually-hidden">Clicks per {{ date_range.granularity }} for the selected date range</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Period</th>
+                        <th scope="col" class="text-end">Clicks</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for point in trend_series %}
+                        <tr>
+                          <th scope="row">{{ point.full_label }}</th>
+                          <td class="text-end">{{ point.count }}</td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            </section>
+
+            <section class="dashboard-panel" aria-labelledby="distribution-title">
+              <div class="dashboard-panel__header">
+                <div>
+                  <p class="dashboard-panel__eyebrow">Click distribution</p>
+                  <h2 class="dashboard-panel__title" id="distribution-title">Clicks across your links</h2>
+                </div>
+              </div>
+              <p class="dashboard-panel__lead">
+                Your five clicked links in this range, with any remaining clicked links grouped as
+                Other. Links with no clicks in this range are not shown.
+              </p>
+              <div class="table-responsive dashboard-data-block">
+                <table class="table dashboard-table align-middle mb-0">
+                  <caption class="visually-hidden">Click distribution across links in the selected date range</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Link</th>
+                      <th scope="col" class="text-end">Clicks in range</th>
+                      <th scope="col" class="text-end">Share</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for item in distribution %}
+                      <tr>
+                        <th scope="row">
+                          {% if item.is_other %}
+                            {{ item.label }}
+                          {% else %}
+                            <span class="dashboard-table__code">{{ item.label }}</span>
+                          {% endif %}
+                        </th>
+                        <td class="text-end">{{ item.clicks }}</td>
+                        <td class="text-end">{{ item.share_percent|floatformat:1 }}%</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="dashboard-panel" aria-labelledby="top-links-title">
+              <div class="dashboard-panel__header">
+                <div>
+                  <p class="dashboard-panel__eyebrow">Most clicked</p>
+                  <h2 class="dashboard-panel__title" id="top-links-title">Top links in this range</h2>
+                </div>
+              </div>
+              <p class="dashboard-panel__lead">
+                Your five most-clicked links for the selected range, with lifetime click totals for
+                context.
+              </p>
+              <div class="table-responsive dashboard-data-block">
+                <table class="table dashboard-table align-middle mb-0">
+                  <caption class="visually-hidden">Most-clicked links in the selected date range</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">#</th>
+                      <th scope="col">Short link</th>
+                      <th scope="col">Destination</th>
+                      <th scope="col" class="text-end">Clicks in range</th>
+                      <th scope="col" class="text-end">Lifetime clicks</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for link in top_links %}
+                      <tr>
+                        <td>{{ forloop.counter }}</td>
+                        <th scope="row"><span class="dashboard-table__code">/{{ link.short_code }}</span></th>
+                        <td class="dashboard-table__destination">{{ link.destination_url }}</td>
+                        <td class="text-end">{{ link.clicks }}</td>
+                        <td class="text-end">{{ link.lifetime_clicks }}</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        {% else %}
+          <div class="dashboard-stack">
+            <div class="links-empty dashboard-empty">
+              <span class="links-empty__icon" aria-hidden="true">
+                <svg class="icon" aria-hidden="true"><use href="#icon-chart"></use></svg>
+              </span>
+              {% if total_links %}
+                {% if date_range.selected == "all" %}
+                  <h2 class="links-empty__title">No clicks recorded yet.</h2>
+                  <p class="links-empty__text">
+                    Your links have not received any recorded redirects yet. Share a short link to
+                    start collecting click analytics.
+                  </p>
+                  <a class="btn btn-brand btn-lg" href="{% url 'shortener:list' %}">
+                    View your links
+                    <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+                  </a>
+                {% else %}
+                  <h2 class="links-empty__title">No clicks in this range.</h2>
+                  <p class="links-empty__text">
+                    None of your links recorded a click in the selected date range. Try a wider
+                    range or view your all-time analytics.
+                  </p>
+                  <a class="btn btn-brand btn-lg" href="{% url 'dashboard:analytics' %}?range=all">
+                    View all-time analytics
+                    <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+                  </a>
+                {% endif %}
+              {% else %}
+                <h2 class="links-empty__title">No short links yet.</h2>
+                <p class="links-empty__text">
+                  Create your first short link to start collecting clicks and unlocking analytics.
+                </p>
+                <a class="btn btn-brand btn-lg" href="{% url 'shortener:create' %}">
+                  Create your first short link
+                  <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+                </a>
+              {% endif %}
+            </div>
+          </div>
+        {% endif %}
+
+        <p class="auth-footnote">&copy; {% now "Y" %} LinkForge. Built for clean, confident sharing.</p>
+      </div>
+    </div>
+  </section>
+</main>
+{% endblock %}

@@ -8,4 +8,5 @@ app_name = "dashboard"
 
 urlpatterns = [
     path("", views.DashboardOverviewView.as_view(), name="overview"),
+    path("analytics/", views.AnalyticsOverviewView.as_view(), name="analytics"),
 ]
