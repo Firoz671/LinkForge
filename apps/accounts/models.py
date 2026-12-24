@@ -27,3 +27,24 @@ class GuestProfile(models.Model):
     def is_expired(self, *, now=None):
         """Return whether this guest profile has passed its expiry deadline."""
         return self.expires_at <= (now or timezone.now())
+
+
+class RateLimitBucket(models.Model):
+    """A fixed-window counter keyed by a hashed identifier."""
+
+    scope = models.CharField(max_length=64)
+    key_hash = models.CharField(max_length=64)
+    window_start = models.DateTimeField()
+    count = models.PositiveIntegerField(default=0)
+    expires_at = models.DateTimeField(db_index=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["scope", "key_hash", "window_start"],
+                name="ratelimit_unique_bucket",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.scope} bucket ending {self.expires_at.isoformat()}"

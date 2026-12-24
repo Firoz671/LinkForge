@@ -33,6 +33,20 @@ def _env_positive_int(name: str, default: int) -> int:
     return parsed
 
 
+def _env_non_negative_int(name: str, default: int) -> int:
+    """Parse a non-negative integer environment variable safely."""
+    value = os.getenv(name)
+    if value is None:
+        return default
+    try:
+        parsed = int(value.strip())
+    except ValueError as exc:
+        raise ImproperlyConfigured(f"{name} must be a non-negative integer.") from exc
+    if parsed < 0:
+        raise ImproperlyConfigured(f"{name} must be a non-negative integer.")
+    return parsed
+
+
 SECRET_KEY = os.getenv("SECRET_KEY")
 if not SECRET_KEY:
     raise ImproperlyConfigured(
@@ -158,6 +172,34 @@ LOGOUT_REDIRECT_URL = "/"
 # sliding window. Management access ends at expiry; live short links remain.
 
 GUEST_SESSION_TTL_DAYS = _env_positive_int("GUEST_SESSION_TTL_DAYS", 30)
+
+# Abuse prevention limits. Fixed windows are aligned to their window length
+# and only guest/anonymous actions consult these values.
+
+GUEST_CREATE_SESSION_LIMIT = _env_positive_int("GUEST_CREATE_SESSION_LIMIT", 5)
+
+GUEST_CREATE_SESSION_WINDOW_SECONDS = 10 * 60
+
+GUEST_CREATE_IP_HOURLY_LIMIT = _env_positive_int("GUEST_CREATE_IP_HOURLY_LIMIT", 20)
+
+GUEST_CREATE_IP_DAILY_LIMIT = _env_positive_int("GUEST_CREATE_IP_DAILY_LIMIT", 50)
+
+GUEST_MAX_ACTIVE_LINKS = _env_positive_int("GUEST_MAX_ACTIVE_LINKS", 25)
+
+GUEST_MUTATION_HOURLY_LIMIT = _env_positive_int("GUEST_MUTATION_HOURLY_LIMIT", 30)
+
+GUEST_CLAIM_HOURLY_LIMIT = _env_positive_int("GUEST_CLAIM_HOURLY_LIMIT", 10)
+
+HOURLY_WINDOW_SECONDS = 60 * 60
+
+DAILY_WINDOW_SECONDS = 24 * 60 * 60
+
+
+# Trusted proxy configuration
+# Forwarded headers are ignored unless TRUSTED_PROXY_COUNT is explicitly set
+# to the number of reverse proxies in front of Django.
+
+TRUSTED_PROXY_COUNT = _env_non_negative_int("TRUSTED_PROXY_COUNT", 0)
 
 
 # Cookie security
