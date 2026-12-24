@@ -1667,8 +1667,18 @@ svg {
   flex: 1 1 24rem;
 }
 
-.links-header__action {
+.links-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
   flex-shrink: 0;
+}
+
+.links-header__actions .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
 }
 
 .links-card {
@@ -2020,8 +2030,12 @@ svg {
     align-items: flex-start;
   }
 
-  .links-header__action {
+  .links-header__actions {
     width: 100%;
+  }
+
+  .links-header__actions .btn {
+    flex: 1 1 auto;
   }
 
   .links-card {

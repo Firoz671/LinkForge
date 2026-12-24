@@ -20,5 +20,5 @@ def test_reserved_apps_are_registered():
 
 def test_auth_redirects_are_configured():
     assert settings.LOGIN_URL == "/accounts/login/"
-    assert settings.LOGIN_REDIRECT_URL == "/"
+    assert settings.LOGIN_REDIRECT_URL == "/dashboard/"
     assert settings.LOGOUT_REDIRECT_URL == "/"

@@ -1661,12 +1661,15 @@ def test_profile_page_links_to_shortener_tools(client):
     content = response.content.decode()
 
     assert response.status_code == 200
+    assert 'href="/dashboard/"' in content
     assert 'href="/links/new/"' in content
     assert 'href="/links/"' in content
     assert "Your link tools are ready." in content
+    assert "Open dashboard" in content
     assert "Shorten a URL" in content
     assert "View your links" in content
-    assert "Detailed analytics are coming in a future phase." in content
+    assert "follow click counts and trends" in content
+    assert "Detailed analytics are coming in a future phase." not in content
     assert "Link creation and click analytics are coming" not in content
 
 

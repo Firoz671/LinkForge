@@ -1938,3 +1938,87 @@ def test_link_list_shows_analytics_action_for_owned_links(client):
     assert f'href="/dashboard/links/{bob_link.pk}/"' not in content
     assert f'href="{reverse("shortener:edit", args=[own_link.pk])}"' in content
     assert f'href="{reverse("shortener:delete", args=[own_link.pk])}"' in content
+
+
+# Dashboard navigation and live UI integration
+
+
+def extract_header(content):
+    match = re.search(r"<header\b.*?</header>", content, re.DOTALL)
+    assert match is not None, "Expected the shared navigation header"
+    return match.group(0)
+
+
+def find_header_anchor(header, href, text=None):
+    pattern = rf'<a\b[^>]*\bhref="{re.escape(href)}"[^>]*>.*?</a>'
+    for match in re.finditer(pattern, header, re.DOTALL):
+        anchor = match.group(0)
+        if text is None or anchor.endswith(f">{text}</a>"):
+            return anchor
+    raise AssertionError(f"Expected a header link to {href} with text {text}")
+
+
+def test_authenticated_navigation_shows_dashboard_active_on_dashboard_pages(client, monkeypatch):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(alice, code="NAVLINK")
+    pages = [
+        reverse("dashboard:overview"),
+        reverse("dashboard:analytics"),
+        reverse("dashboard:link-detail", args=[link.pk]),
+    ]
+
+    for page_url in pages:
+        response = client.get(page_url)
+        assert response.status_code == 200
+        header = extract_header(response.content.decode())
+        dashboard_anchor = find_header_anchor(header, "/dashboard/", text="Dashboard")
+        dashboard_tag = dashboard_anchor.split(">", 1)[0]
+        links_tag = find_header_anchor(header, "/links/").split(">", 1)[0]
+
+        assert 'class="nav-link active"' in dashboard_tag
+        assert 'aria-current="page"' in dashboard_tag
+        assert 'class="nav-link"' in links_tag
+        assert "aria-current" not in links_tag
+        assert header.count('aria-current="page"') == 1
+
+
+def test_dashboard_navigation_is_inactive_on_non_dashboard_pages(client):
+    alice = login_user(client)
+    create_link(alice, code="OTHER001")
+    pages = [
+        reverse("home"),
+        reverse("accounts:profile"),
+        reverse("shortener:list"),
+    ]
+
+    for page_url in pages:
+        response = client.get(page_url)
+        assert response.status_code == 200
+        header = extract_header(response.content.decode())
+        dashboard_tag = find_header_anchor(header, "/dashboard/", text="Dashboard").split(">", 1)[0]
+
+        assert 'class="nav-link"' in dashboard_tag
+        assert "active" not in dashboard_tag
+        assert "aria-current" not in dashboard_tag
+        assert header.count('aria-current="page"') == 1
+
+
+def test_anonymous_navigation_hides_dashboard_entry(client):
+    header = extract_header(client.get(reverse("home")).content.decode())
+
+    assert "/dashboard/" not in header
+    assert ">Dashboard</a>" not in header
+
+
+@pytest.mark.parametrize(
+    "route_name",
+    ["dashboard:overview", "shortener:list"],
+)
+def test_dashboard_and_list_headers_link_to_analytics_overview(client, route_name):
+    login_user(client)
+
+    content = client.get(reverse(route_name)).content.decode()
+
+    assert 'href="/dashboard/analytics/"' in content
+    assert "View analytics" in content

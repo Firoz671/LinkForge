@@ -77,7 +77,7 @@ def test_successful_registration_creates_user_logs_in_and_redirects(client):
     response = client.post(reverse("accounts:register"), register_data())
 
     assert response.status_code == 302
-    assert response["Location"] == "/"
+    assert response["Location"] == "/dashboard/"
 
     user = User.objects.get(username="alice")
     assert user.email == "alice@example.com"
@@ -240,7 +240,7 @@ def test_authenticated_user_is_redirected_away_from_register(client):
     response = client.get(reverse("accounts:register"))
 
     assert response.status_code == 302
-    assert response["Location"] == "/"
+    assert response["Location"] == "/dashboard/"
 
 
 def test_authenticated_user_cannot_register_another_account(client):
@@ -250,7 +250,7 @@ def test_authenticated_user_cannot_register_another_account(client):
     response = client.post(reverse("accounts:register"), register_data())
 
     assert response.status_code == 302
-    assert response["Location"] == "/"
+    assert response["Location"] == "/dashboard/"
     assert User.objects.count() == 1
     assert client.session["_auth_user_id"] == str(user.pk)
 
@@ -271,7 +271,7 @@ def test_authenticated_redirect_from_register_rejects_unsafe_next(client, unsafe
     response = client.get(reverse("accounts:register"), {"next": unsafe_next})
 
     assert response.status_code == 302
-    assert response["Location"] == "/"
+    assert response["Location"] == "/dashboard/"
 
 
 def test_authenticated_redirect_from_register_avoids_redirect_loop(client):
@@ -284,9 +284,9 @@ def test_authenticated_redirect_from_register_avoids_redirect_loop(client):
     )
 
     assert relative.status_code == 302
-    assert relative["Location"] == "/"
+    assert relative["Location"] == "/dashboard/"
     assert absolute.status_code == 302
-    assert absolute["Location"] == "/"
+    assert absolute["Location"] == "/dashboard/"
 
 
 def test_registration_honors_safe_next_from_query_string(client):
@@ -317,7 +317,7 @@ def test_registration_rejects_unsafe_next_from_post_data(client, unsafe_next):
     )
 
     assert response.status_code == 302
-    assert response["Location"] == "/"
+    assert response["Location"] == "/dashboard/"
 
 
 @pytest.mark.parametrize("unsafe_next", UNSAFE_REDIRECTS)
@@ -328,7 +328,7 @@ def test_registration_rejects_unsafe_next_from_query_string(client, unsafe_next)
     )
 
     assert response.status_code == 302
-    assert response["Location"] == "/"
+    assert response["Location"] == "/dashboard/"
 
 
 def test_registration_ignores_next_pointing_back_to_register_page(client):
@@ -342,9 +342,9 @@ def test_registration_ignores_next_pointing_back_to_register_page(client):
     )
 
     assert relative.status_code == 302
-    assert relative["Location"] == "/"
+    assert relative["Location"] == "/dashboard/"
     assert absolute.status_code == 302
-    assert absolute["Location"] == "/"
+    assert absolute["Location"] == "/dashboard/"
 
 
 def test_register_page_only_embeds_safe_next_value(client):
@@ -411,7 +411,7 @@ def test_successful_login_authenticates_and_redirects(client):
     )
 
     assert response.status_code == 302
-    assert response["Location"] == "/"
+    assert response["Location"] == "/dashboard/"
     assert client.session["_auth_user_id"] == str(user.pk)
     assert client.session["_auth_user_backend"] == settings.AUTHENTICATION_BACKENDS[0]
 
@@ -472,7 +472,7 @@ def test_authenticated_user_is_redirected_away_from_login(client):
     response = client.get(reverse("accounts:login"))
 
     assert response.status_code == 302
-    assert response["Location"] == "/"
+    assert response["Location"] == "/dashboard/"
 
 
 def test_authenticated_user_cannot_switch_accounts_through_login(client):
@@ -486,7 +486,7 @@ def test_authenticated_user_cannot_switch_accounts_through_login(client):
     )
 
     assert response.status_code == 302
-    assert response["Location"] == "/"
+    assert response["Location"] == "/dashboard/"
     assert client.session["_auth_user_id"] == str(alice.pk)
 
 
@@ -506,7 +506,7 @@ def test_authenticated_login_redirect_rejects_unsafe_next(client, unsafe_next):
     response = client.get(reverse("accounts:login"), {"next": unsafe_next})
 
     assert response.status_code == 302
-    assert response["Location"] == "/"
+    assert response["Location"] == "/dashboard/"
 
 
 @pytest.mark.parametrize(
@@ -524,7 +524,7 @@ def test_authenticated_login_redirect_avoids_auth_redirect_loops(client, loop_ne
     response = client.get(reverse("accounts:login"), {"next": loop_next})
 
     assert response.status_code == 302
-    assert response["Location"] == "/"
+    assert response["Location"] == "/dashboard/"
 
 
 def test_login_honors_safe_next_from_query_string(client):
@@ -568,7 +568,7 @@ def test_login_rejects_unsafe_next_from_post_data(client, unsafe_next):
     )
 
     assert response.status_code == 302
-    assert response["Location"] == "/"
+    assert response["Location"] == "/dashboard/"
     assert "_auth_user_id" in client.session
 
 
@@ -582,7 +582,7 @@ def test_login_rejects_unsafe_next_from_query_string(client, unsafe_next):
     )
 
     assert response.status_code == 302
-    assert response["Location"] == "/"
+    assert response["Location"] == "/dashboard/"
     assert "_auth_user_id" in client.session
 
 
@@ -603,7 +603,7 @@ def test_login_ignores_next_pointing_to_auth_pages(client, loop_next):
     )
 
     assert response.status_code == 302
-    assert response["Location"] == "/"
+    assert response["Location"] == "/dashboard/"
 
 
 def test_login_page_only_embeds_safe_next_value(client):
@@ -892,7 +892,7 @@ def test_shared_navigation_links_resolve(client):
     authenticated = client.get(reverse("home"))
     authenticated_header = extract_header(authenticated.content.decode())
     authenticated_hrefs = set(re.findall(r'<a\b[^>]*\bhref="(/[^"]*)"', authenticated_header))
-    assert authenticated_hrefs == {"/", "/links/", "/accounts/profile/"}
+    assert authenticated_hrefs == {"/", "/dashboard/", "/links/", "/accounts/profile/"}
     for href in authenticated_hrefs:
         assert client.get(href).status_code == 200
 
@@ -920,17 +920,17 @@ def test_navigation_logout_form_submits_with_csrf_token():
     assert "_auth_user_id" not in csrf_client.session
 
 
-def test_registration_success_message_is_rendered_on_landing_page(client):
+def test_registration_success_message_is_rendered_on_dashboard(client):
     response = client.post(reverse("accounts:register"), register_data(), follow=True)
 
     content = response.content.decode()
     assert response.status_code == 200
-    assert response.redirect_chain[-1][0] == "/"
+    assert response.redirect_chain[-1][0] == "/dashboard/"
     assert "Welcome to LinkForge, alice! Your account is ready." in content
     assert "alert-success" in content
 
 
-def test_login_success_message_is_rendered_on_landing_page(client):
+def test_login_success_message_is_rendered_on_dashboard(client):
     create_user(username="alice", email="alice@example.com")
 
     response = client.post(
@@ -941,6 +941,7 @@ def test_login_success_message_is_rendered_on_landing_page(client):
 
     content = response.content.decode()
     assert response.status_code == 200
+    assert response.redirect_chain[-1][0] == "/dashboard/"
     assert "Welcome back, alice!" in content
     assert "alert-success" in content
 
@@ -1089,10 +1090,11 @@ def test_anonymous_landing_page_offers_working_auth_ctas(client):
     assert "Create your free account" in content
     assert "Ready to shorten your first link?" in content
     assert "Link shortening is live" in content
-    assert "Link shortening and click counts are live." in content
+    assert "Link shortening, click counts, and the analytics dashboard are live." in content
     assert "Link shortening is not live just yet." not in content
     assert 'href="/links/"' not in content
     assert 'href="/links/new/"' not in content
+    assert 'href="/dashboard/"' not in content
 
 
 def test_authenticated_landing_page_offers_account_ctas(client):
@@ -1107,8 +1109,11 @@ def test_authenticated_landing_page_offers_account_ctas(client):
     assert "Your link library is ready." in content
     assert content.count('href="/links/new/"') >= 3
     assert content.count('href="/links/"') >= 3
+    assert content.count('href="/dashboard/"') >= 3
+    assert "Open dashboard" in content
     assert 'href="/accounts/profile/"' in content
     assert 'href="/accounts/login/"' not in content
     assert 'href="/accounts/register/"' not in content
-    assert "Link shortening and click counts are live." in content
+    assert "Link shortening, click counts, and the analytics dashboard are live." in content
     assert "Link shortening is not live just yet." not in content
+    assert "coming in a future phase" not in content

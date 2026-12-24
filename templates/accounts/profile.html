@@ -51,11 +51,15 @@
           <div class="account-next">
             <h2 class="account-next__title">Your link tools are ready.</h2>
             <p class="account-next__text">
-              Shorten a destination, manage it in your library, and follow its click count.
-              Detailed analytics are coming in a future phase.
+              Shorten a destination, manage it in your library, and follow click counts and trends
+              in your dashboard.
             </p>
             <div class="account-next__actions">
-              <a class="btn btn-brand btn-lg" href="{% url 'shortener:create' %}">
+              <a class="btn btn-brand btn-lg" href="{% url 'dashboard:overview' %}">
+                Open dashboard
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-chart"></use></svg>
+              </a>
+              <a class="btn btn-ghost btn-lg" href="{% url 'shortener:create' %}">
                 Shorten a URL
                 <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
               </a>

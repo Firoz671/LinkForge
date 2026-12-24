@@ -28,11 +28,14 @@ def test_landing_page_contains_brand_and_live_shortener_cta(client):
     assert "Short links." in content
     assert "How it works" in content
     assert "Link shortening is live" in content
-    assert "Link shortening and click counts are live." in content
-    assert "Analytics dashboard &mdash; coming soon" in content
+    assert "Link shortening, click counts, and the analytics dashboard are live." in content
+    assert "Dashboard &amp; click analytics" in content
+    assert "coming soon" not in content
+    assert "on the roadmap" not in content
     assert "Link shortening is not live just yet." not in content
     assert 'href="/links/"' not in content
     assert 'href="/links/new/"' not in content
+    assert 'href="/dashboard/"' not in content
     assert "bootstrap@5.3.9" in content
 
 
@@ -53,8 +56,12 @@ def test_authenticated_landing_page_promotes_shortener_tools(client, django_user
     assert "Ready to forge your next link?" in content
     assert content.count('href="/links/new/"') >= 3
     assert content.count('href="/links/"') >= 4
-    assert "Detailed analytics are on the roadmap." in content
-    assert "The detailed analytics dashboard is coming" in content
+    assert content.count('href="/dashboard/"') >= 3
+    assert "Open dashboard" in content
+    assert "follow click trends in" in content
+    assert "Link shortening, click counts, and the analytics dashboard are live." in content
+    assert "Detailed analytics are on the roadmap." not in content
+    assert "coming in a future phase" not in content
 
 
 def test_main_js_includes_copy_to_clipboard_support():

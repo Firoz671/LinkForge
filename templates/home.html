@@ -170,10 +170,10 @@
             <span class="feature-card__icon feature-card__icon--blue" aria-hidden="true">
               <svg class="icon" aria-hidden="true"><use href="#icon-chart"></use></svg>
             </span>
-            <h3 class="feature-card__title">Click counts at a glance</h3>
+            <h3 class="feature-card__title">Click counts and trends</h3>
             <p class="feature-card__text">
-              Every successful redirect is counted automatically, so your library shows how much
-              attention each link is getting.
+              Every successful redirect is counted automatically, so your dashboard can show how
+              much attention each link is getting over time.
             </p>
           </article>
         </div>
@@ -255,8 +255,8 @@
             </div>
             <h3 class="step-card__title">Share and count clicks</h3>
             <p class="step-card__text">
-              Send it anywhere and watch the click count grow in your library each time someone
-              follows it.
+              Send it anywhere and follow click trends in your dashboard each time someone follows
+              it.
             </p>
           </article>
         </div>
@@ -272,13 +272,17 @@
             <p class="section-eyebrow section-eyebrow--light">Welcome back, {{ user.username }}</p>
             <h2 class="cta-title" id="cta-title">Ready to forge your next link?</h2>
             <p class="cta-lead">
-              Shorten a destination, manage every link in your library, and watch click counts as
-              they grow. Detailed analytics are on the roadmap.
+              Shorten a destination, manage every link in your library, and follow click trends in
+              your dashboard.
             </p>
             <div class="cta-actions">
               <a class="btn btn-light-cta btn-lg" href="{% url 'shortener:create' %}">
                 Shorten a URL
                 <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+              </a>
+              <a class="btn btn-outline-light-cta btn-lg" href="{% url 'dashboard:overview' %}">
+                Open dashboard
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-chart"></use></svg>
               </a>
               <a class="btn btn-outline-light-cta btn-lg" href="{% url 'shortener:list' %}">
                 View your links
@@ -290,7 +294,7 @@
             <h2 class="cta-title" id="cta-title">Ready to shorten your first link?</h2>
             <p class="cta-lead">
               Create your free LinkForge account to turn long URLs into clean short links, keep
-              them organized, and count every click.
+              them organized, count every click, and track trends in your dashboard.
             </p>
             <div class="cta-actions">
               <a class="btn btn-light-cta btn-lg" href="{% url 'accounts:register' %}">
@@ -304,8 +308,7 @@
             </div>
           {% endif %}
           <p class="cta-note">
-            Link shortening and click counts are live. The detailed analytics dashboard is coming
-            in a future phase.
+            Link shortening, click counts, and the analytics dashboard are live.
           </p>
         </div>
       </div>
@@ -335,6 +338,7 @@
           {% if user.is_authenticated %}
             <li><a href="{% url 'shortener:create' %}">Shorten a URL</a></li>
             <li><a href="{% url 'shortener:list' %}">Your links</a></li>
+            <li><a href="{% url 'dashboard:overview' %}">Dashboard</a></li>
           {% else %}
             <li><a href="{% url 'accounts:register' %}">Create an account</a></li>
             <li><a href="{% url 'accounts:login' %}">Login</a></li>
@@ -347,7 +351,7 @@
         <ul class="footer-links footer-links--muted">
           <li>Short links &amp; redirects</li>
           <li>Automatic click counts</li>
-          <li>Analytics dashboard &mdash; coming soon</li>
+          <li>Dashboard &amp; click analytics</li>
         </ul>
       </div>
     </div>
