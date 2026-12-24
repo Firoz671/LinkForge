@@ -1,0 +1,364 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}LinkForge — Short links, stronger reach{% endblock %}
+
+{% block body_class %}home-page{% endblock %}
+
+{% block content %}
+<svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true" focusable="false">
+  <symbol id="icon-link" viewBox="0 0 24 24">
+    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+  </symbol>
+  <symbol id="icon-chart" viewBox="0 0 24 24">
+    <path d="M3 3v18h18"/>
+    <path d="M7 16v-4"/>
+    <path d="M12 16V8"/>
+    <path d="M17 16v-6"/>
+  </symbol>
+  <symbol id="icon-bolt" viewBox="0 0 24 24">
+    <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/>
+  </symbol>
+  <symbol id="icon-shield" viewBox="0 0 24 24">
+    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/>
+    <path d="m9 12 2 2 4-4"/>
+  </symbol>
+  <symbol id="icon-arrow-down" viewBox="0 0 24 24">
+    <path d="M12 5v14"/>
+    <path d="m19 12-7 7-7-7"/>
+  </symbol>
+  <symbol id="icon-check-circle" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="10"/>
+    <path d="m9 12 2 2 4-4"/>
+  </symbol>
+</svg>
+
+<header class="site-header" id="top">
+  <nav class="navbar navbar-expand-lg" aria-label="Primary navigation">
+    <div class="container">
+      <a class="navbar-brand brand" href="{% url 'home' %}" aria-label="LinkForge home">
+        <img class="brand-mark" src="{% static 'images/logo-mark.svg' %}" alt="" width="38" height="38">
+        <span class="brand-name">Link<span class="brand-name__accent">Forge</span></span>
+      </a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#primaryNav" aria-controls="primaryNav" aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="primaryNav">
+        <ul class="navbar-nav mx-auto mb-2 mb-lg-0">
+          <li class="nav-item">
+            <a class="nav-link" href="#features">Features</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link" href="#how-it-works">How it works</a>
+          </li>
+        </ul>
+        <span class="launch-pill">
+          <span class="launch-pill__dot" aria-hidden="true"></span>
+          Launching soon
+        </span>
+      </div>
+    </div>
+  </nav>
+</header>
+
+<main id="main-content">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="container">
+      <div class="row align-items-center gy-5">
+        <div class="col-lg-6">
+          <div class="hero-copy">
+            <p class="hero-badge">
+              <span class="hero-badge__dot" aria-hidden="true"></span>
+              A calmer way to share links
+            </p>
+            <h1 class="hero-title" id="hero-title">
+              Short links.<br>
+              <span class="text-gradient">Stronger reach.</span>
+            </h1>
+            <p class="hero-lead">
+              LinkForge turns long, messy URLs into clean, memorable links — so every share is
+              easier to trust, track, and grow.
+            </p>
+            <div class="hero-actions">
+              <button class="btn btn-brand btn-lg" type="button" disabled>
+                Shorten your first link
+                <span class="cta-badge">Soon</span>
+              </button>
+              <a class="btn btn-ghost btn-lg" href="#how-it-works">
+                See how it works
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-down"></use></svg>
+              </a>
+            </div>
+            <p class="hero-note">
+              <svg class="icon icon--xs" aria-hidden="true"><use href="#icon-check-circle"></use></svg>
+              Link creation and accounts are coming soon.
+            </p>
+          </div>
+        </div>
+        <div class="col-lg-6">
+          <div class="hero-visual" role="img" aria-label="Product preview showing a long URL becoming a short LinkForge link with fast redirects and clear analytics.">
+            <div class="preview-card">
+              <div class="preview-card__top">
+                <span class="window-dots" aria-hidden="true">
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                </span>
+                <span class="preview-label">
+                  <span class="preview-label__dot" aria-hidden="true"></span>
+                  Product preview
+                </span>
+              </div>
+
+              <div class="preview-block">
+                <span class="preview-block__label">Long URL</span>
+                <div class="preview-url preview-url--long">
+                  <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-link"></use></svg>
+                  <span class="preview-url__text">https://example.com/articles/...</span>
+                </div>
+              </div>
+
+              <div class="preview-connector" aria-hidden="true">
+                <span></span>
+                <span class="preview-connector__icon">
+                  <svg class="icon" aria-hidden="true"><use href="#icon-arrow-down"></use></svg>
+                </span>
+                <span></span>
+              </div>
+
+              <div class="preview-block">
+                <span class="preview-block__label">Short link</span>
+                <div class="preview-url preview-url--short">
+                  <img class="preview-url__favicon" src="{% static 'images/logo-mark.svg' %}" alt="" width="24" height="24">
+                  <span class="preview-url__text">linkforge.example/demo</span>
+                  <span class="preview-url__tag">Preview</span>
+                </div>
+              </div>
+
+              <div class="preview-metrics">
+                <div class="preview-metric">
+                  <span class="preview-metric__icon" aria-hidden="true">
+                    <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-bolt"></use></svg>
+                  </span>
+                  <span>
+                    <strong>Fast redirects</strong>
+                    <small>Built for speed</small>
+                  </span>
+                </div>
+                <div class="preview-metric">
+                  <span class="preview-metric__icon preview-metric__icon--blue" aria-hidden="true">
+                    <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-chart"></use></svg>
+                  </span>
+                  <span>
+                    <strong>Clear analytics</strong>
+                    <small>Know what clicks</small>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div class="floating-chip floating-chip--top" aria-hidden="true">
+              <span class="floating-chip__icon">
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-link"></use></svg>
+              </span>
+              <span>
+                <strong>One link</strong>
+                <small>Every channel</small>
+              </span>
+            </div>
+            <div class="floating-chip floating-chip--bottom" aria-hidden="true">
+              <span class="floating-chip__icon floating-chip__icon--blue">
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-shield"></use></svg>
+              </span>
+              <span>
+                <strong>Secure by design</strong>
+                <small>Built on Django</small>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section features" id="features" aria-labelledby="features-title">
+    <div class="container">
+      <div class="section-heading">
+        <p class="section-eyebrow">Why LinkForge</p>
+        <h2 class="section-title" id="features-title">Everything a modern link deserves.</h2>
+        <p class="section-lead">
+          A focused toolkit for turning long URLs into dependable, measurable short links that
+          feel at home wherever you share them.
+        </p>
+      </div>
+
+      <div class="row g-4">
+        <div class="col-md-6 col-xl-3">
+          <article class="feature-card">
+            <span class="feature-card__icon" aria-hidden="true">
+              <svg class="icon" aria-hidden="true"><use href="#icon-link"></use></svg>
+            </span>
+            <h3 class="feature-card__title">Clean, memorable links</h3>
+            <p class="feature-card__text">
+              Turn unwieldy URLs into short, confident links that look better everywhere they
+              appear.
+            </p>
+          </article>
+        </div>
+        <div class="col-md-6 col-xl-3">
+          <article class="feature-card">
+            <span class="feature-card__icon feature-card__icon--blue" aria-hidden="true">
+              <svg class="icon" aria-hidden="true"><use href="#icon-chart"></use></svg>
+            </span>
+            <h3 class="feature-card__title">Click-level clarity</h3>
+            <p class="feature-card__text">
+              See which channels, devices, and campaigns are driving attention with straightforward
+              analytics.
+            </p>
+          </article>
+        </div>
+        <div class="col-md-6 col-xl-3">
+          <article class="feature-card">
+            <span class="feature-card__icon" aria-hidden="true">
+              <svg class="icon" aria-hidden="true"><use href="#icon-bolt"></use></svg>
+            </span>
+            <h3 class="feature-card__title">Dependable redirects</h3>
+            <p class="feature-card__text">
+              Every short link is built to route visitors quickly and reliably to the right
+              destination.
+            </p>
+          </article>
+        </div>
+        <div class="col-md-6 col-xl-3">
+          <article class="feature-card">
+            <span class="feature-card__icon feature-card__icon--blue" aria-hidden="true">
+              <svg class="icon" aria-hidden="true"><use href="#icon-shield"></use></svg>
+            </span>
+            <h3 class="feature-card__title">Secure from the start</h3>
+            <p class="feature-card__text">
+              A thoughtful Django foundation with sensible defaults helps keep your links and data
+              protected.
+            </p>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section how-it-works" id="how-it-works" aria-labelledby="how-title">
+    <div class="container">
+      <div class="section-heading">
+        <p class="section-eyebrow">How it works</p>
+        <h2 class="section-title" id="how-title">From long URL to smart link in three steps.</h2>
+        <p class="section-lead">
+          Simple by design — LinkForge keeps the path from paste to share refreshingly short.
+        </p>
+      </div>
+
+      <div class="row g-4 justify-content-center">
+        <div class="col-md-6 col-lg-4">
+          <article class="step-card">
+            <div class="step-card__top">
+              <span class="step-card__number">01</span>
+              <span class="step-card__icon" aria-hidden="true">
+                <svg class="icon" aria-hidden="true"><use href="#icon-link"></use></svg>
+              </span>
+            </div>
+            <h3 class="step-card__title">Paste your long URL</h3>
+            <p class="step-card__text">
+              Drop in any destination — an article, campaign, product page, or portfolio.
+            </p>
+          </article>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <article class="step-card">
+            <div class="step-card__top">
+              <span class="step-card__number step-card__number--blue">02</span>
+              <span class="step-card__icon" aria-hidden="true">
+                <svg class="icon" aria-hidden="true"><use href="#icon-bolt"></use></svg>
+              </span>
+            </div>
+            <h3 class="step-card__title">Forge a short link</h3>
+            <p class="step-card__text">
+              Get a clean, shareable link that is ready for social posts, messages, and print.
+            </p>
+          </article>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <article class="step-card">
+            <div class="step-card__top">
+              <span class="step-card__number">03</span>
+              <span class="step-card__icon" aria-hidden="true">
+                <svg class="icon" aria-hidden="true"><use href="#icon-chart"></use></svg>
+              </span>
+            </div>
+            <h3 class="step-card__title">Share and measure</h3>
+            <p class="step-card__text">
+              Send it anywhere and follow how your audience responds from one clear dashboard.
+            </p>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section cta-section" aria-labelledby="cta-title">
+    <div class="container">
+      <div class="cta-panel">
+        <div class="cta-panel__content">
+          <p class="section-eyebrow section-eyebrow--light">Launching soon</p>
+          <h2 class="cta-title" id="cta-title">Shorter links are on the horizon.</h2>
+          <p class="cta-lead">
+            LinkForge is in active development. Link creation, personal dashboards, and click
+            analytics are on the way.
+          </p>
+          <button class="btn btn-light-cta btn-lg" type="button" disabled>
+            Shorten your first link
+            <span class="cta-badge cta-badge--indigo">Coming soon</span>
+          </button>
+          <p class="cta-note">Link shortening is not live just yet. Check back soon.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="row gy-4">
+      <div class="col-lg-5">
+        <div class="mb-3">
+          <a class="brand" href="{% url 'home' %}" aria-label="LinkForge home">
+            <img class="brand-mark" src="{% static 'images/logo-mark.svg' %}" alt="" width="38" height="38">
+            <span class="brand-name">Link<span class="brand-name__accent">Forge</span></span>
+          </a>
+        </div>
+        <p class="footer-tagline">
+          Clean links, clearer insights, and a calmer way to share.
+        </p>
+      </div>
+      <div class="col-6 col-lg-3 offset-lg-1">
+        <h2 class="footer-heading">Explore</h2>
+        <ul class="footer-links">
+          <li><a href="#features">Features</a></li>
+          <li><a href="#how-it-works">How it works</a></li>
+          <li><a href="#top">Back to top</a></li>
+        </ul>
+      </div>
+      <div class="col-6 col-lg-3">
+        <h2 class="footer-heading">Coming soon</h2>
+        <ul class="footer-links footer-links--muted">
+          <li>Accounts</li>
+          <li>Link creation</li>
+          <li>Analytics dashboard</li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>&copy; {% now "Y" %} LinkForge. All rights reserved.</p>
+      <p>Forged with Django &amp; Bootstrap.</p>
+    </div>
+  </div>
+</footer>
+{% endblock %}
