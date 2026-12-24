@@ -2,13 +2,14 @@
 
 LinkForge is a professional, portfolio-quality Django full-stack URL shortener. It turns long,
 messy URLs into clean, memorable links with user accounts, owner-scoped link management,
-reliable redirects, and automatic click tracking. A dedicated dashboard and detailed analytics
-are planned for Phase IV.
+reliable redirects, automatic click tracking, and a private dashboard with date-filtered
+analytics.
 
-> **Current status:** Phase III — URL Shortening. Registration, login, logout, and account
+> **Current status:** Phase IV — Dashboard & Analytics. Registration, login, logout, and account
 > profiles are live alongside short-link creation, editing, deletion, public redirects, click
-> tracking, and a protected link library. The dashboard and detailed analytics are not
-> implemented yet and are clearly marked as coming soon.
+> tracking, and a protected link library. Signed-in users also have a personal dashboard overview,
+> date-filtered analytics with Chart.js visualizations and accessible fallbacks, and individual
+> link analytics, all scoped to their own links and clicks.
 
 ## Tech Stack
 
@@ -18,7 +19,7 @@ are planned for Phase IV.
 | Web framework | Django 6.1.4 |
 | Database | SQLite |
 | Templates | Django Templates |
-| Frontend | HTML5, CSS3, JavaScript, Bootstrap 5.3.9 (CDN), Plus Jakarta Sans |
+| Frontend | HTML5, CSS3, JavaScript, Bootstrap 5.3.9 (CDN), Chart.js 4.6.4 (CDN), Plus Jakarta Sans |
 | Configuration | python-dotenv 1.2.4 |
 | Testing | pytest 9.2.0, pytest-django 4.14.0 |
 | Linting & formatting | Ruff 0.17.8 |
@@ -30,12 +31,15 @@ are planned for Phase IV.
 | I | Project foundation, environment configuration, landing page | Complete |
 | II | Authentication and user accounts (`apps.accounts`) | Complete |
 | III | URL shortening and click tracking (`apps.shortener`) | Complete |
-| IV | Dashboard and analytics (`apps.dashboard`) | Planned |
+| IV | Dashboard and analytics (`apps.dashboard`) | Complete |
 
 `apps.shortener` implements short links, destination validation, public redirects,
 owner-scoped link management, click tracking, admin integration, and three migrations.
-`apps.dashboard` remains a placeholder package until Phase IV. `accounts` uses Django's built-in
-authentication system and built-in `User` model, so no custom user model is required.
+`apps.dashboard` implements lifetime dashboard totals, date-filtered analytics, Chart.js
+visualizations with accessible server-rendered fallbacks, and per-link analytics using ORM
+aggregation over `ShortURL` and `Click`; it adds no models, migrations, or database indexes.
+`accounts` uses Django's built-in authentication system and built-in `User` model, so no custom
+user model is required.
 
 ## Getting Started
 
@@ -121,8 +125,8 @@ Open <http://127.0.0.1:8000/> to view the landing page.
 - `TIME_ZONE = "Asia/Dhaka"`, `LANGUAGE_CODE = "en-us"`, and `USE_TZ = True`.
 - Authentication redirect settings:
   - `LOGIN_URL = "/accounts/login/"`
-  - `LOGIN_REDIRECT_URL = "/"` (landing page until the Phase IV dashboard exists)
-  - `LOGOUT_REDIRECT_URL = "/"`
+  - `LOGIN_REDIRECT_URL = "/dashboard/"` (successful login and registration land on the dashboard)
+  - `LOGOUT_REDIRECT_URL = "/"` (logout always returns to the landing page)
 - The landing page is served at the named URL `home`.
 
 ## Project Structure
@@ -169,8 +173,15 @@ LinkForge/
 │   │       ├── 0001_initial.py
 │   │       ├── 0002_alter_shorturl_destination_url.py
 │   │       └── 0003_shorturl_click_count_click.py
-│   └── dashboard/         # Reserved for Phase IV — dashboard & analytics
-│       └── ...            # Standard Django app modules
+│   └── dashboard/         # Dashboard and analytics
+│       ├── admin.py
+│       ├── analytics.py
+│       ├── apps.py
+│       ├── models.py
+│       ├── tests.py
+│       ├── urls.py
+│       ├── views.py
+│       └── migrations/__init__.py
 ├── templates/
 │   ├── base.html
 │   ├── home.html
@@ -180,6 +191,12 @@ LinkForge/
 │   │   ├── login.html
 │   │   ├── profile.html
 │   │   └── register.html
+│   ├── dashboard/
+│   │   ├── analytics.html
+│   │   ├── link_analytics.html
+│   │   ├── overview.html
+│   │   └── partials/
+│   │       └── _chart_scripts.html
 │   └── shortener/
 │       ├── link_confirm_delete.html
 │       ├── link_form.html
@@ -188,6 +205,7 @@ LinkForge/
 │   ├── css/
 │   │   └── style.css
 │   ├── js/
+│   │   ├── dashboard.js
 │   │   └── main.js
 │   └── images/
 │       └── logo-mark.svg
@@ -206,24 +224,27 @@ The landing page uses Django Templates, Bootstrap 5, and custom CSS to present L
 of the shared authentication-aware layout:
 
 - Sticky, responsive navigation shared by every page. Visitors see Home, Login, and Register;
-  signed-in users see Home, Links, their username (linking to their account), and a Logout
-  button. The Links entry highlights on the link library, creation, edit, and delete pages.
+  signed-in users see Home, Dashboard, Links, their username (linking to their account), and a
+  Logout button. The Dashboard entry highlights on the overview, analytics overview, and link
+  analytics pages, while Links highlights on the link library, creation, edit, and delete pages.
   Active links are highlighted with `aria-current="page"`.
 - Hero section explaining URL shortening, with working registration and login CTAs for
   visitors, or "Shorten a URL" and "View your links" CTAs for signed-in users.
 - A product preview illustration showing a long URL becoming a seven-character short link with
   fast redirects and click tracking.
 - Feature cards and a three-step "How it works" section describing short-link creation,
-  management, and automatic click counts.
+  management, click counts, and dashboard click trends.
 - A closing call-to-action panel with registration and login links for visitors, or link
-  creation and library actions when signed in. Copy notes that link shortening and click counts
-  are live while the detailed analytics dashboard is planned for a future phase.
-- Responsive footer with auth-aware links and a "What's live" list, plus mobile navigation.
+  creation, "Open dashboard", and library actions when signed in. Copy states that link
+  shortening, click counts, and the analytics dashboard are live.
+- Responsive footer with auth-aware links (including Dashboard when signed in) and a "What's
+  live" list mentioning dashboard and click analytics, plus mobile navigation.
 
-The link library includes copy-to-clipboard buttons that use the Clipboard API with a fallback
-and show temporary "Copied" feedback. The UI respects reduced-motion preferences, includes a
-skip link, and maintains visible focus styles. Placement of the hero illustration and cards
-adapts across desktop, tablet, and mobile breakpoints.
+The link library includes a "View analytics" header action, an Analytics action per link, and
+copy-to-clipboard buttons that use the Clipboard API with a fallback and show temporary "Copied"
+feedback. The UI respects reduced-motion preferences, includes a skip link, and maintains visible
+focus styles. Placement of the hero illustration and cards adapts across desktop, tablet, and
+mobile breakpoints.
 
 ## Authentication
 
@@ -244,10 +265,11 @@ built-in authentication system:
   lowercase and checked for case-insensitive uniqueness, and passwords are validated with
   Django's configured validators (minimum length, common password, numeric-only, and similarity
   to the username). Accounts are created with `User.objects.create_user()` so passwords are
-  always hashed, and the new user is signed in automatically.
+  always hashed, and the new user is signed in automatically and sent to `/dashboard/`.
 - **Login** uses Django's session authentication. Failed logins show the same generic message
   whether or not the username exists, inactive accounts are rejected, and already signed-in
-  visitors are redirected away from the login and registration pages.
+  visitors are redirected away from the login and registration pages. Successful login and
+  registration land on `/dashboard/` unless a safe `next` target was supplied.
 - **Logout** is a POST form in the navigation protected by `{% csrf_token %}`. Django's logout
   flushes the session, and the user is always redirected to `/`; `next` parameters are ignored.
 - **Profile** is protected with `@login_required` and renders only the signed-in user's own
@@ -263,7 +285,8 @@ built-in authentication system:
 - A shared `get_safe_next_url()` helper validates `next` values with
   `url_has_allowed_host_and_scheme()` against the current host, rejects external hosts,
   protocol-relative URLs, non-HTTP schemes, control characters, and account/auth pages that
-  could cause redirect loops, and otherwise falls back to `/`.
+  could cause redirect loops, and otherwise falls back to the default post-login destination
+  (`/dashboard/`) while logout always returns to `/`.
 - Login and registration templates only embed a sanitized `next` value.
 - Template autoescaping protects rendered usernames and email addresses.
 
@@ -346,6 +369,101 @@ ASCII letters or digits.
   search/filter controls; click count and timestamps are read-only. `Click` is registered as
   read-only: admin users cannot add, change, or delete click records.
 
+## Dashboard and Analytics (Phase IV)
+
+Phase IV adds a private dashboard in `apps.dashboard` built on the existing `ShortURL` and
+`Click` data. It introduces no new models, migrations, or database indexes.
+
+| URL | Name | Access | Purpose |
+| --- | --- | --- | --- |
+| `/dashboard/` | `dashboard:overview` | Signed in | Personal lifetime totals and recently shortened links |
+| `/dashboard/analytics/` | `dashboard:analytics` | Signed in | Date-filtered analytics across your links |
+| `/dashboard/links/<int:pk>/` | `dashboard:link-detail` | Signed in, owner only | Date-filtered analytics for one link |
+
+### Access control and querying
+
+- Every dashboard view requires login; anonymous requests redirect to login with a safe `next`
+  back to the requested dashboard page. Links are always filtered by `request.user`, and
+  requesting a link owned by another user (or a missing link) returns `404`.
+- The views are read-only (`GET`/`HEAD`); unsafe HTTP methods return `405 Method Not Allowed`.
+- Metrics use ORM aggregation (`Count`, `Sum`, filtered aggregates, and `TruncDate`/`TruncMonth`)
+  with a constant number of queries per page and no per-link N+1 queries.
+- Chart payloads are embedded with `json_script`, and user-controlled destinations and codes
+  remain autoescaped. Templates never mark untrusted data as safe.
+
+### Personal dashboard overview
+
+- Shows the signed-in user's lifetime totals: number of shortened URLs, total clicks from the
+  stored `ShortURL.click_count`, and average clicks per link displayed to one decimal place. The
+  average includes links with zero clicks, and an empty library shows `0.0` instead of dividing
+  by zero.
+- Lists the five most recently created links with creation date and lifetime click total, and
+  offers actions to open analytics, shorten a URL, or view the link library.
+- Provides a dedicated empty state when no links exist.
+
+### Date ranges and timezone handling
+
+- Presets are `7d`, `30d`, `90d`, and `all` (`?range=7d`, `?range=30d`, `?range=90d`, `?range=all`),
+  with inclusive day boundaries ending on today in the active Django timezone (`Asia/Dhaka`). The
+  default is the last 30 days.
+- A custom range uses `start` and `end` (`YYYY-MM-DD`) query parameters. Both are required, the
+  start must be on or before the end, the end cannot be in the future, and the inclusive span is
+  capped at 366 days. A valid custom range takes precedence over `range`.
+- Partial, malformed, reversed, future, unknown, or excessive ranges fall back to the last 30 days
+  and display a clear inline notice; invalid raw input is not echoed back into the page.
+- All boundaries are converted from local midnight in the active timezone, so clicks are grouped
+  by local calendar day. Presets and custom ranges use daily buckets; `all` starts from the
+  earliest click for the user's links (or today when there are no clicks) and switches to monthly
+  buckets when the span exceeds 90 days. Buckets are zero-filled.
+
+### Analytics overview
+
+- Summarizes the selected range with clicks in range (from `Click` rows), links with at least one
+  click in range, and the top link, alongside an empty state when no clicks fall in the range or
+  the library is empty.
+- Renders a zero-filled click trend and a click distribution of the top five clicked links plus
+  an "Other links" bucket when more than five links were clicked. Ties are ordered by oldest link
+  first. An accessible text summary and a data table accompany each chart.
+- Displays a top-links table with range clicks and lifetime totals, plus empty-state actions to
+  widen the range or view all-time analytics.
+
+### Individual link analytics
+
+- Shows the short code, destination, and creation date for one owned link, with range filtering
+  and the same presets, custom-range validation, and fallback notices as the analytics overview.
+- Combines hybrid data sources: clicks in range come from `Click` rows, while lifetime clicks come
+  from the stored `ShortURL.click_count`. The peak card reflects the busiest day or month for the
+  selected range (earliest period on ties).
+- Renders a zero-filled trend chart with the same accessible summary/table fallback, and lists up
+  to 10 recent clicks in the range, newest first, with timestamps shown in the active timezone.
+  Empty states distinguish "no clicks in this range" (with an all-time shortcut) from "no clicks
+  recorded yet".
+- The link library includes an Analytics action for each owned link and a header link to the
+  analytics overview.
+
+### Chart.js visualization and fallbacks
+
+- Chart.js 4.6.4 is pinned to jsDelivr with a verified `sha384` SRI hash and
+  `crossorigin="anonymous"`. It is loaded only on the analytics overview and link analytics pages
+  through `dashboard/partials/_chart_scripts.html`.
+- `static/js/dashboard.js` defensively validates JSON payloads and the `Chart` constructor, hides
+  the canvas and reveals a server-rendered fallback message if Chart.js is unavailable or a
+  payload is invalid or empty, and disables animation when `prefers-reduced-motion: reduce` is
+  set.
+- The canvas elements include accessible labels and descriptions; the server-rendered text
+  summaries and data tables remain usable without JavaScript. When there are no clicks in the
+  range, chart canvases and payloads are omitted entirely.
+
+### Metrics scope and limitations
+
+- Dashboard metrics reflect only successful `GET` redirects already recorded by LinkForge. No new
+  tracking data is collected and no metrics are estimated or invented. There are no unique-visitor,
+  referrer, device, geography, bounce, or conversion metrics, and clicks are not filtered for bots
+  or self-visits.
+- Lifetime totals read `ShortURL.click_count`, while date-filtered analytics read `Click` rows;
+  `record_click()` keeps them in sync for normal redirects. Analytics are computed on request and
+  are not cached or updated in real time beyond new redirects.
+
 ## Development Checks
 
 Run the standard verification commands from the project root with the virtual environment
@@ -359,13 +477,13 @@ ruff check .
 ruff format --check .
 ```
 
-`makemigrations --check --dry-run` reports no changes: Phase III's schema is captured in
-`apps/shortener/migrations/0001_initial.py` through
+`makemigrations --check --dry-run` reports no changes: Phase IV adds no models or migrations, so
+the schema remains captured in `apps/shortener/migrations/0001_initial.py` through
 `0003_shorturl_click_count_click.py`. Alongside Django's built-in admin, auth, contenttypes,
 and sessions tables, the migrated schema contains `shortener_shorturl` and `shortener_click`.
-The current test suite contains 379 tests, including 212 shortener tests. Tests use a fast
-password hasher through `conftest.py` so auth tests stay quick; a dedicated test restores the
-production hasher list and verifies PBKDF2 hashing.
+The current test suite contains 503 tests, including 124 dashboard tests, 212 shortener tests,
+and 156 accounts tests. Tests use a fast password hasher through `conftest.py` so auth tests
+stay quick; a dedicated test restores the production hasher list and verifies PBKDF2 hashing.
 
 ## Phase I Implementation Summary
 
@@ -406,9 +524,32 @@ production hasher list and verifies PBKDF2 hashing.
 - Owner-scoped link library, creation, destination editing, and CSRF-protected POST deletion
   with `404` isolation for other users' links and cascading click deletion.
 - Integrated navigation, landing page, profile actions, copy-to-clipboard buttons, and
-  responsive UI states. Link shortening and click counts are presented as live; detailed
-  analytics remain clearly marked for Phase IV.
+  responsive UI states. Link shortening and click counts were presented as live; detailed
+  analytics were clearly marked for Phase IV.
 - 379 automated pytest tests (up from 165 at the end of Phase II), including 212 shortener
   tests covering models, validation, redirects, click tracking, management, ownership, CSRF,
   admin, and UI integration.
+- Ruff linting and formatting checks passing.
+
+## Phase IV Implementation Summary
+
+- Personal `/dashboard/` overview with lifetime link and click totals from `ShortURL.click_count`,
+  an average clicks-per-link metric that includes zero-click links and renders one decimal place,
+  the five newest links, and an empty state.
+- Date-filtered `/dashboard/analytics/` overview with `7d`, `30d`, `90d`, and `all` presets,
+  validated inclusive custom ranges capped at 366 days, inline fallback notices for invalid
+  ranges, timezone-aware local-day boundaries, zero-filled daily or monthly buckets, top-five
+  links with an "Other links" bucket, and constant-query ORM aggregation.
+- Individual `/dashboard/links/<int:pk>/` analytics with owner-only `404` isolation, hybrid
+  lifetime and range metrics, peak day or month, a trend chart, and up to 10 recent clicks shown
+  in the active timezone.
+- Chart.js 4.6.4 pinned to jsDelivr with SRI and `crossorigin`, loaded only on analytics pages;
+  accessible server-rendered summaries and data tables, defensive `static/js/dashboard.js`
+  fallbacks, `json_script` payloads, and `prefers-reduced-motion` support.
+- Dashboard navigation entry and active states, live analytics copy and calls to action across
+  the landing page, profile, dashboard overview, and link library, and login/registration
+  redirects to `/dashboard/` while logout still returns to `/`.
+- No new models, migrations, or database indexes; 503 automated pytest tests (up from 379 at the
+  end of Phase III), including 124 dashboard tests covering overview metrics, date-range
+  validation, timezone boundaries, ownership isolation, query counts, charts, and fallbacks.
 - Ruff linting and formatting checks passing.
