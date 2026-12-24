@@ -11,6 +11,7 @@ from apps.accounts.guest import (
     bind_guest_session,
     create_guest_identity,
     get_session_guest,
+    refresh_guest_session,
 )
 from apps.accounts.models import GuestProfile
 from apps.accounts.throttling import (
@@ -18,6 +19,7 @@ from apps.accounts.throttling import (
     get_client_ip_hash,
     guest_creation_ip_rules,
     guest_creation_session_rules,
+    guest_mutation_rules,
     guest_session_key_hash,
 )
 
@@ -66,14 +68,29 @@ def resolve_link_owner(request, *, now=None):
     )
 
 
-def _rate_limit_error(decision):
+def _rate_limit_error(decision, *, action="creating links"):
     retry_minutes = max(1, math.ceil(decision.retry_after / 60))
     minute_word = "minute" if retry_minutes == 1 else "minutes"
     return GuestLimitError(
-        f"You're creating links too quickly. Please try again in about "
-        f"{retry_minutes} {minute_word}.",
+        f"You're {action} too quickly. Please try again in about {retry_minutes} {minute_word}.",
         retry_after=decision.retry_after,
     )
+
+
+def enforce_guest_mutation_limit(owner, *, now=None):
+    """Consume the per-guest mutation allowance for edit/delete actions.
+
+    Registered users are never throttled, so this is a no-op for them.
+    """
+    if not owner.is_guest:
+        return None
+    decision = consume_limits(
+        guest_mutation_rules(guest_session_key_hash(owner.raw_token)),
+        now=now,
+    )
+    if not decision.allowed:
+        raise _rate_limit_error(decision, action="making changes")
+    return decision
 
 
 def _guest_link_limit_error():
@@ -121,10 +138,12 @@ def create_link_for_request(request, form):
                 >= settings.GUEST_MAX_ACTIVE_LINKS
             ):
                 raise _guest_link_limit_error()
-            return ShortURL.objects.create_short_url(
+            link = ShortURL.objects.create_short_url(
                 owner=profile.user,
                 destination_url=destination_url,
             )
+        refresh_guest_session(request, profile)
+        return link
 
     with transaction.atomic():
         profile, raw_token = create_guest_identity()

@@ -2,7 +2,7 @@
 
 {% block title %}Your links — LinkForge{% endblock %}
 
-{% block meta_description %}View and manage the short links owned by your LinkForge account.{% endblock %}
+{% block meta_description %}View and manage your LinkForge short links.{% endblock %}
 
 {% block body_class %}links-page{% endblock %}
 
@@ -18,15 +18,29 @@
             </span>
             <p class="links-eyebrow">Your library</p>
             <h1 class="links-title" id="links-title">Your short links.</h1>
-            <p class="links-lead">
-              Review the links you have forged. Only links owned by your account appear here.
-            </p>
+            {% if user.is_authenticated %}
+              <p class="links-lead">
+                Review the links you have forged. Only links owned by your account appear here.
+              </p>
+            {% else %}
+              <p class="links-lead">
+                Review the links created in this guest session. Only links owned by this session
+                appear here. Create a free account to keep them permanently.
+              </p>
+            {% endif %}
           </div>
           <div class="links-header__actions">
-            <a class="btn btn-ghost btn-lg" href="{% url 'dashboard:analytics' %}">
-              View analytics
-              <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-chart"></use></svg>
-            </a>
+            {% if user.is_authenticated %}
+              <a class="btn btn-ghost btn-lg" href="{% url 'dashboard:analytics' %}">
+                View analytics
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-chart"></use></svg>
+              </a>
+            {% else %}
+              <a class="btn btn-ghost btn-lg" href="{% url 'accounts:register' %}">
+                Create free account
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-user-plus"></use></svg>
+              </a>
+            {% endif %}
             <a class="btn btn-brand btn-lg" href="{% url 'shortener:create' %}">
               Shorten a URL
               <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
@@ -62,14 +76,16 @@
                     </span>
                   </div>
                   <div class="link-card__actions">
-                    <a
-                      class="link-card__action"
-                      href="{% url 'dashboard:link-detail' link.pk %}"
-                      aria-label="View analytics for /{{ link.short_code }}"
-                    >
-                      <svg class="icon icon--xs" aria-hidden="true"><use href="#icon-chart"></use></svg>
-                      Analytics
-                    </a>
+                    {% if user.is_authenticated %}
+                      <a
+                        class="link-card__action"
+                        href="{% url 'dashboard:link-detail' link.pk %}"
+                        aria-label="View analytics for /{{ link.short_code }}"
+                      >
+                        <svg class="icon icon--xs" aria-hidden="true"><use href="#icon-chart"></use></svg>
+                        Analytics
+                      </a>
+                    {% endif %}
                     <button
                       type="button"
                       class="link-card__action link-card__copy"
@@ -105,14 +121,32 @@
             <span class="links-empty__icon" aria-hidden="true">
               <svg class="icon" aria-hidden="true"><use href="#icon-bolt"></use></svg>
             </span>
-            <h2 class="links-empty__title">No short links yet.</h2>
-            <p class="links-empty__text">
-              Shorten your first destination URL and it will appear here, ready to share.
-            </p>
-            <a class="btn btn-brand btn-lg" href="{% url 'shortener:create' %}">
-              Create your first short link
-              <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
-            </a>
+            {% if user.is_authenticated %}
+              <h2 class="links-empty__title">No short links yet.</h2>
+              <p class="links-empty__text">
+                Shorten your first destination URL and it will appear here, ready to share.
+              </p>
+              <a class="btn btn-brand btn-lg" href="{% url 'shortener:create' %}">
+                Create your first short link
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+              </a>
+            {% else %}
+              <h2 class="links-empty__title">No guest links yet.</h2>
+              <p class="links-empty__text">
+                Shorten your first destination URL and it will appear here, ready to copy and
+                share. Create a free account whenever you want to keep links permanently.
+              </p>
+              <div class="links-header__actions justify-content-center">
+                <a class="btn btn-brand btn-lg" href="{% url 'shortener:create' %}">
+                  Create your first short link
+                  <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+                </a>
+                <a class="btn btn-ghost btn-lg" href="{% url 'accounts:register' %}">
+                  Create a free account
+                  <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-user-plus"></use></svg>
+                </a>
+              </div>
+            {% endif %}
           </div>
         {% endif %}
 

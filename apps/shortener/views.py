@@ -2,8 +2,10 @@
 
 import logging
 
+from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.auth import REDIRECT_FIELD_NAME
+from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import ValidationError
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect
@@ -11,24 +13,52 @@ from django.urls import reverse
 from django.views.decorators.http import require_safe
 from django.views.generic import CreateView, DeleteView, ListView, UpdateView
 
+from apps.accounts.guest import refresh_guest_session
+
 from .codes import ShortCodeGenerationError
 from .forms import GuestShortURLForm, ShortURLForm
 from .models import ShortURL
-from .services import GuestLimitError, create_link_for_request
+from .services import (
+    GuestLimitError,
+    create_link_for_request,
+    enforce_guest_mutation_limit,
+    resolve_link_owner,
+)
 from .validators import validate_destination_url
 
 logger = logging.getLogger(__name__)
 
 
-class LinkListView(LoginRequiredMixin, ListView):
-    """List only the signed-in user's shortened links."""
+class LinkOwnerRequiredMixin:
+    """Require a signed-in user or an active guest session and scope queries."""
+
+    def dispatch(self, request, *args, **kwargs):
+        owner = resolve_link_owner(request)
+        if owner is None:
+            return redirect_to_login(
+                request.get_full_path(),
+                settings.LOGIN_URL,
+                REDIRECT_FIELD_NAME,
+            )
+        self.link_owner = owner
+        response = super().dispatch(request, *args, **kwargs)
+        if owner.is_guest and response.status_code < 400:
+            refresh_guest_session(request, owner.profile)
+        return response
+
+    def get_owner_queryset(self):
+        return ShortURL.objects.filter(owner=self.link_owner.user)
+
+
+class LinkListView(LinkOwnerRequiredMixin, ListView):
+    """List only the current owner's shortened links."""
 
     model = ShortURL
     template_name = "shortener/link_list.html"
     context_object_name = "links"
 
     def get_queryset(self):
-        return ShortURL.objects.filter(owner=self.request.user)
+        return self.get_owner_queryset()
 
 
 class LinkCreateView(CreateView):
@@ -67,20 +97,37 @@ class LinkCreateView(CreateView):
             reverse("shortener:redirect", args=[self.object.short_code])
         )
         messages.success(self.request, f"Short link created: {short_url}")
-        if self.request.user.is_authenticated:
-            return redirect("shortener:list")
-        return redirect("home")
+        return redirect("shortener:list")
 
 
-class LinkUpdateView(LoginRequiredMixin, UpdateView):
-    """Edit the destination of a link owned by the signed-in user."""
+class LinkUpdateView(LinkOwnerRequiredMixin, UpdateView):
+    """Edit the destination of a link owned by the signed-in user or guest."""
 
     model = ShortURL
-    form_class = ShortURLForm
     template_name = "shortener/link_form.html"
 
+    def get_form_class(self):
+        if self.link_owner.is_guest:
+            return GuestShortURLForm
+        return ShortURLForm
+
     def get_queryset(self):
-        return ShortURL.objects.filter(owner=self.request.user)
+        return self.get_owner_queryset()
+
+    def post(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        if self.link_owner.is_guest:
+            try:
+                enforce_guest_mutation_limit(self.link_owner)
+            except GuestLimitError as exc:
+                form = self.get_form()
+                form.add_error(None, exc.message)
+                response = self.render_to_response(self.get_context_data(form=form))
+                response.status_code = 429
+                if exc.retry_after:
+                    response["Retry-After"] = str(exc.retry_after)
+                return response
+        return super().post(request, *args, **kwargs)
 
     def form_valid(self, form):
         response = super().form_valid(form)
@@ -94,8 +141,8 @@ class LinkUpdateView(LoginRequiredMixin, UpdateView):
         return reverse("shortener:list")
 
 
-class LinkDeleteView(LoginRequiredMixin, DeleteView):
-    """Confirm and delete a link owned by the signed-in user."""
+class LinkDeleteView(LinkOwnerRequiredMixin, DeleteView):
+    """Confirm and delete a link owned by the signed-in user or guest."""
 
     model = ShortURL
     template_name = "shortener/link_confirm_delete.html"
@@ -103,7 +150,22 @@ class LinkDeleteView(LoginRequiredMixin, DeleteView):
     http_method_names = ["get", "post"]
 
     def get_queryset(self):
-        return ShortURL.objects.filter(owner=self.request.user)
+        return self.get_owner_queryset()
+
+    def post(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        if self.link_owner.is_guest:
+            try:
+                enforce_guest_mutation_limit(self.link_owner)
+            except GuestLimitError as exc:
+                response = self.render_to_response(
+                    self.get_context_data(object=self.object, mutation_error=exc.message)
+                )
+                response.status_code = 429
+                if exc.retry_after:
+                    response["Retry-After"] = str(exc.retry_after)
+                return response
+        return super().post(request, *args, **kwargs)
 
     def form_valid(self, form):
         short_code = self.object.short_code

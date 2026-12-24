@@ -181,7 +181,7 @@ def test_anonymous_creation_creates_shadow_guest_link_and_binds_session(client, 
     response = post_create(client, "https://example.com/guest-destination")
 
     assert response.status_code == 302
-    assert response["Location"] == "/"
+    assert response["Location"] == "/links/"
     link = ShortURL.objects.get()
     profile = GuestProfile.objects.get()
     raw_token = client.session[GUEST_TOKEN_SESSION_KEY]
@@ -200,7 +200,7 @@ def test_anonymous_creation_creates_shadow_guest_link_and_binds_session(client, 
         assert raw_token not in bucket.key_hash
 
 
-def test_anonymous_creation_shows_short_url_message_and_redirects_home(client):
+def test_anonymous_creation_shows_short_url_message_and_redirects_to_library(client):
     with patch("apps.shortener.models.generate_short_code", return_value="Guest01"):
         response = client.post(
             reverse("shortener:create"),
@@ -210,7 +210,7 @@ def test_anonymous_creation_shows_short_url_message_and_redirects_home(client):
     content = response.content.decode()
 
     assert response.status_code == 200
-    assert response.redirect_chain == [("/", 302)]
+    assert response.redirect_chain == [("/links/", 302)]
     assert "Short link created: http://testserver/Guest01" in content
     assert "http://testserver/Guest01" in content
 
@@ -337,7 +337,7 @@ def test_anonymous_creation_with_csrf_token_succeeds():
         )
 
     assert response.status_code == 302
-    assert response["Location"] == "/"
+    assert response["Location"] == "/links/"
     assert ShortURL.objects.filter(short_code="GuestCS").exists()
     assert GuestProfile.objects.count() == 1
 

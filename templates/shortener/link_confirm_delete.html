@@ -42,6 +42,12 @@
             </div>
           </div>
 
+          {% if mutation_error %}
+            <div class="auth-alert" role="alert">
+              <p class="mb-0">{{ mutation_error }}</p>
+            </div>
+          {% endif %}
+
           <form method="post" action="{% url 'shortener:delete' link.pk %}" class="delete-form">
             {% csrf_token %}
             <div class="link-form__actions">

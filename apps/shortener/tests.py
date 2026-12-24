@@ -588,7 +588,7 @@ def test_create_page_is_available_to_anonymous_guests(client):
     assert get_response.status_code == 200
     assert "Shorten a URL." in get_response.content.decode()
     assert post_response.status_code == 302
-    assert post_response["Location"] == "/"
+    assert post_response["Location"] == "/links/"
     link = ShortURL.objects.get()
     assert link.destination_url == "https://example.com/guest-allowed"
     assert link.owner.is_active is False
