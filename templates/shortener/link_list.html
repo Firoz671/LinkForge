@@ -56,6 +56,14 @@
                     </span>
                   </div>
                   <div class="link-card__actions">
+                    <a
+                      class="link-card__action"
+                      href="{% url 'dashboard:link-detail' link.pk %}"
+                      aria-label="View analytics for /{{ link.short_code }}"
+                    >
+                      <svg class="icon icon--xs" aria-hidden="true"><use href="#icon-chart"></use></svg>
+                      Analytics
+                    </a>
                     <button
                       type="button"
                       class="link-card__action link-card__copy"

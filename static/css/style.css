@@ -2292,6 +2292,41 @@ svg {
   letter-spacing: -0.02em;
 }
 
+.dashboard-link-summary {
+  margin-bottom: 1.5rem;
+}
+
+.dashboard-link-summary__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 2fr) minmax(0, 0.8fr);
+  gap: 1rem 1.5rem;
+  margin: 0;
+}
+
+.dashboard-link-summary__item dt {
+  margin-bottom: 0.3rem;
+  color: var(--lf-slate-500);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.dashboard-link-summary__item dd {
+  margin: 0;
+  color: var(--lf-ink);
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-link-summary__item--destination dd {
+  color: var(--lf-slate-600);
+  font-weight: 500;
+}
+
 .dashboard-filter {
   margin-bottom: 1.5rem;
 }
@@ -2565,6 +2600,10 @@ svg {
   }
 
   .dashboard-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-link-summary__grid {
     grid-template-columns: 1fr;
   }
 }

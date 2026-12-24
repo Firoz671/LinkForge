@@ -99,6 +99,14 @@ def analytics_url(params=None):
     return f"{url}?{query}"
 
 
+def link_analytics_url(link, params=None):
+    url = reverse("dashboard:link-detail", args=[link.pk])
+    if not params:
+        return url
+    query = "&".join(f"{key}={value}" for key, value in params.items())
+    return f"{url}?{query}"
+
+
 def metric_value(content, label):
     pattern = (
         rf'<p class="dashboard-metric__label">{re.escape(label)}</p>\s*'
@@ -1327,3 +1335,606 @@ def test_distribution_summary_handles_single_click_and_other_bucket():
     assert summary == (
         "Click distribution: /ALPHA01: 1 click (50.0%); Other links: 1 click (50.0%)."
     )
+
+
+# Individual link analytics
+
+
+def test_link_analytics_url_resolves():
+    assert reverse("dashboard:link-detail", args=[42]) == "/dashboard/links/42/"
+
+
+def test_link_analytics_requires_login(client):
+    alice = create_user()
+    link = create_link(alice, code="PRIVATE")
+
+    response = client.get(reverse("dashboard:link-detail", args=[link.pk]))
+
+    assert response.status_code == 302
+    assert response["Location"] == (f"/accounts/login/?next=/dashboard/links/{link.pk}/")
+
+
+def test_link_analytics_returns_404_for_other_users_link(client):
+    login_user(client)
+    bob = create_user(username="bob")
+    bob_link = create_link(
+        bob,
+        code="BOBLINK",
+        destination="https://example.com/bob-secret",
+    )
+    add_click_at(bob_link, local_dt(2026, 12, 23, 10))
+
+    response = client.get(reverse("dashboard:link-detail", args=[bob_link.pk]))
+    content = response.content.decode()
+
+    assert response.status_code == 404
+    assert "https://example.com/bob-secret" not in content
+    assert "/BOBLINK" not in content
+
+
+def test_link_analytics_returns_404_for_missing_link(client):
+    login_user(client)
+
+    response = client.get(reverse("dashboard:link-detail", args=[999999]))
+
+    assert response.status_code == 404
+
+
+def test_link_analytics_renders_with_base_template_and_link_details(client, monkeypatch):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(
+        alice,
+        code="DETAIL1",
+        destination="https://example.com/detail-page",
+        created_at=local_dt(2026, 12, 1, 9),
+    )
+    add_click_at(link, local_dt(2026, 12, 23, 10))
+
+    response = client.get(reverse("dashboard:link-detail", args=[link.pk]))
+    template_names = [template.name for template in response.templates]
+    content = response.content.decode()
+
+    assert response.status_code == 200
+    assert "dashboard/link_analytics.html" in template_names
+    assert "base.html" in template_names
+    assert "/DETAIL1 performance." in content
+    assert "Link details" in content
+    assert "https://example.com/detail-page" in content
+    assert "Dec 1, 2026" in content
+    assert "Filter link analytics" in content
+    assert "Clicks in range" in content
+    assert "Lifetime clicks" in content
+    assert "Peak day" in content
+    assert "Clicks over time" in content
+    assert "Recent click activity" in content
+    assert f'href="{reverse("dashboard:analytics")}"' in content
+    assert f'href="{reverse("shortener:edit", args=[link.pk])}"' in content
+    assert metric_value(content, "Clicks in range") == "1"
+    assert metric_value(content, "Lifetime clicks") == "1"
+    assert metric_value(content, "Peak day") == "Dec 23"
+
+
+def test_link_analytics_uses_click_count_for_lifetime_and_click_rows_for_range(client, monkeypatch):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(alice, code="HYBRID2")
+    add_click_at(link, local_dt(2026, 12, 23, 10))
+    add_click_at(link, local_dt(2026, 12, 23, 11))
+    add_click_at(link, local_dt(2026, 11, 1, 10))
+    add_click_at(link, local_dt(2026, 11, 2, 10))
+    ShortURL.objects.filter(pk=link.pk).update(click_count=9)
+    link.refresh_from_db()
+
+    response = client.get(link_analytics_url(link, {"range": "7d"}))
+    content = response.content.decode()
+
+    assert response.status_code == 200
+    assert response.context["period_total_clicks"] == 2
+    assert response.context["link"].click_count == 9
+    assert len(response.context["recent_clicks"]) == 2
+    assert metric_value(content, "Clicks in range") == "2"
+    assert metric_value(content, "Lifetime clicks") == "9"
+    assert metric_value(content, "Peak day") == "Dec 23"
+    assert "2 clicks in this day" in content
+
+
+def test_link_analytics_scopes_to_selected_link_and_owner(client, monkeypatch):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    selected = create_link(
+        alice,
+        code="SEL0001",
+        destination="https://example.com/selected-link",
+    )
+    add_click_at(selected, local_dt(2026, 12, 23, 10))
+    add_click_at(selected, local_dt(2026, 12, 23, 11))
+    other = create_link(
+        alice,
+        code="OTHER01",
+        destination="https://example.com/other-link",
+    )
+    for hour in range(5):
+        add_click_at(other, local_dt(2026, 12, 23, 12 + hour))
+    bob = create_user(username="bob")
+    bob_link = create_link(
+        bob,
+        code="BOBLINK",
+        destination="https://example.com/bob-only",
+    )
+    for hour in range(7):
+        add_click_at(bob_link, local_dt(2026, 12, 23, 8 + hour))
+
+    response = client.get(link_analytics_url(selected, {"range": "7d"}))
+    content = response.content.decode()
+
+    assert response.status_code == 200
+    assert response.context["period_total_clicks"] == 2
+    assert sum(point["count"] for point in response.context["trend_series"]) == 2
+    assert len(response.context["recent_clicks"]) == 2
+    assert metric_value(content, "Clicks in range") == "2"
+    assert metric_value(content, "Lifetime clicks") == "2"
+    assert "https://example.com/selected-link" in content
+    assert "https://example.com/other-link" not in content
+    assert "/OTHER01" not in content
+    assert "https://example.com/bob-only" not in content
+    assert "/BOBLINK" not in content
+
+
+def test_link_analytics_default_range_is_30_days_and_marks_active_preset(client, monkeypatch):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(alice, code="DEFAULT")
+    add_click_at(link, local_dt(2026, 12, 23, 10))
+
+    response = client.get(reverse("dashboard:link-detail", args=[link.pk]))
+    content = response.content.decode()
+    date_range = response.context["date_range"]
+
+    assert response.status_code == 200
+    assert date_range.selected == "30d"
+    assert date_range.start_date == date(2026, 11, 25)
+    assert date_range.end_date == date(2026, 12, 24)
+    assert len(response.context["trend_series"]) == 30
+    active = re.search(
+        rf'<a\b[^>]*href="/dashboard/links/{link.pk}/\?range=30d"[^>]*>',
+        content,
+    )
+    assert active is not None
+    assert "is-active" in active.group(0)
+    assert 'aria-current="true"' in active.group(0)
+    assert content.count("dashboard-preset is-active") == 1
+
+
+@pytest.mark.parametrize(("range_name", "days"), [("7d", 7), ("30d", 30), ("90d", 90)])
+def test_link_analytics_preset_ranges_are_inclusive(client, monkeypatch, range_name, days):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(alice, code="PRESETS")
+
+    response = client.get(link_analytics_url(link, {"range": range_name}))
+    date_range = response.context["date_range"]
+
+    assert response.status_code == 200
+    assert date_range.selected == range_name
+    assert date_range.start_date == date(2026, 12, 24) - timedelta(days=days - 1)
+    assert date_range.end_date == date(2026, 12, 24)
+    assert len(response.context["trend_series"]) == days
+
+
+def test_link_analytics_valid_custom_range(client, monkeypatch):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(alice, code="CUSTOM1")
+    add_click_at(link, local_dt(2026, 12, 5, 10))
+
+    response = client.get(link_analytics_url(link, {"start": "2026-12-01", "end": "2026-12-10"}))
+    content = response.content.decode()
+    date_range = response.context["date_range"]
+
+    assert response.status_code == 200
+    assert date_range.selected == "custom"
+    assert date_range.is_custom is True
+    assert date_range.notice == ""
+    assert date_range.start_date == date(2026, 12, 1)
+    assert date_range.end_date == date(2026, 12, 10)
+    assert response.context["period_total_clicks"] == 1
+    assert response.context["custom_start"] == "2026-12-01"
+    assert response.context["custom_end"] == "2026-12-10"
+    assert 'value="2026-12-01"' in content
+    assert 'value="2026-12-10"' in content
+    assert f'action="/dashboard/links/{link.pk}/"' in content
+    assert "dashboard-preset is-active" not in content
+
+
+@pytest.mark.parametrize(
+    ("params", "notice_fragment"),
+    [
+        ({"range": "bogus"}, "Unknown date range"),
+        ({"start": "2026-12-01"}, "Enter both a start date and an end date"),
+        ({"start": "2026-12-10", "end": "2026-12-01"}, "on or before"),
+        ({"start": "2026-12-01", "end": "2026-12-25"}, "cannot be in the future"),
+        ({"start": "2025-12-23", "end": "2026-12-24"}, "at most 366 days"),
+        ({"start": "2026-02-30", "end": "2026-03-01"}, "YYYY-MM-DD"),
+    ],
+)
+def test_link_analytics_invalid_filters_fall_back_with_inline_notice(
+    client, monkeypatch, params, notice_fragment
+):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(alice, code="BADFILT")
+
+    response = client.get(link_analytics_url(link, params))
+    content = response.content.decode()
+    date_range = response.context["date_range"]
+
+    assert response.status_code == 200
+    assert date_range.selected == "30d"
+    assert date_range.start_date == date(2026, 11, 25)
+    assert date_range.end_date == date(2026, 12, 24)
+    assert notice_fragment in date_range.notice
+    assert 'role="alert"' in content
+    assert notice_fragment in content
+    assert response.context["custom_start"] == ""
+    assert response.context["custom_end"] == ""
+    assert len(response.context["trend_series"]) == 30
+
+
+def test_link_analytics_invalid_filter_input_is_not_echoed(client, monkeypatch):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(alice, code="SAFEFIL")
+
+    response = client.get(
+        reverse("dashboard:link-detail", args=[link.pk])
+        + "?start=%3Cscript%3Ealert(1)%3C/script%3E&end=2026-12-10"
+    )
+    content = response.content.decode()
+
+    assert response.status_code == 200
+    assert "<script>alert(1)</script>" not in content
+    assert "alert(1)" not in content
+    assert response.context["date_range"].selected == "30d"
+    assert "YYYY-MM-DD" in content
+
+
+def test_link_analytics_empty_state_without_clicks(client, monkeypatch):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(alice, code="NOCLICK")
+
+    response = client.get(reverse("dashboard:link-detail", args=[link.pk]))
+    content = response.content.decode()
+
+    assert response.status_code == 200
+    assert response.context["period_total_clicks"] == 0
+    assert response.context["peak"] is None
+    assert response.context["recent_clicks"] == []
+    assert metric_value(content, "Clicks in range") == "0"
+    assert metric_value(content, "Lifetime clicks") == "0"
+    assert metric_value(content, "Peak day") == "&mdash;"
+    assert "No clicks recorded yet." in content
+    assert "No clicks in this range." not in content
+    assert "View click trend data table" not in content
+    assert "Recent click activity" not in content
+    assert "click-trend-chart" not in content
+    assert "click-trend-data" not in content
+    assert f'href="{reverse("dashboard:analytics")}"' in content
+
+
+def test_link_analytics_empty_state_with_clicks_outside_range(client, monkeypatch):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(alice, code="OLDCICK")
+    add_click_at(link, local_dt(2025, 1, 5, 10))
+
+    response = client.get(link_analytics_url(link, {"range": "30d"}))
+    content = response.content.decode()
+
+    assert response.status_code == 200
+    assert response.context["period_total_clicks"] == 0
+    assert response.context["link"].click_count == 1
+    assert metric_value(content, "Clicks in range") == "0"
+    assert metric_value(content, "Lifetime clicks") == "1"
+    assert "No clicks in this range." in content
+    assert "No clicks recorded yet." not in content
+    assert f'href="/dashboard/links/{link.pk}/?range=all"' in content
+    assert "View click trend data table" not in content
+    assert "Recent click activity" not in content
+
+
+def test_link_analytics_empty_state_without_clicks_in_all_time(client, monkeypatch):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(alice, code="ALLEMPT")
+
+    response = client.get(link_analytics_url(link, {"range": "all"}))
+    content = response.content.decode()
+
+    assert response.status_code == 200
+    assert response.context["date_range"].selected == "all"
+    assert response.context["period_total_clicks"] == 0
+    assert "No clicks recorded yet." in content
+    assert "No clicks in this range." not in content
+
+
+def test_link_analytics_respects_local_day_boundaries_and_timezone(client, monkeypatch):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(alice, code="TZLINK1")
+    add_click_at(link, datetime(2026, 12, 19, 17, 59, 59, tzinfo=UTC))
+    add_click_at(link, datetime(2026, 12, 19, 18, 0, tzinfo=UTC))
+    add_click_at(link, datetime(2026, 12, 20, 17, 59, 59, tzinfo=UTC))
+    add_click_at(link, datetime(2026, 12, 20, 18, 0, tzinfo=UTC))
+
+    response = client.get(link_analytics_url(link, {"start": "2026-12-20", "end": "2026-12-20"}))
+    content = response.content.decode()
+    series = response.context["trend_series"]
+
+    assert response.status_code == 200
+    assert response.context["period_total_clicks"] == 2
+    assert len(series) == 1
+    assert series[0]["date"] == "2026-12-20"
+    assert series[0]["full_label"] == "Dec 20, 2026"
+    assert series[0]["count"] == 2
+    assert metric_value(content, "Clicks in range") == "2"
+    assert metric_value(content, "Lifetime clicks") == "4"
+    assert metric_value(content, "Peak day") == "Dec 20"
+    assert content.count('<time datetime="') == 2
+    assert "2026-12-20T00:00:00+06:00" in content
+    assert "2026-12-20T23:59:59+06:00" in content
+    assert "Asia/Dhaka" in content
+    assert "Times are shown in Asia/Dhaka." in content
+
+
+def test_link_analytics_renders_trend_chart_table_and_scripts(client, monkeypatch):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(alice, code="CHARTLD")
+    add_click_at(link, local_dt(2026, 12, 19, 10))
+    add_click_at(link, local_dt(2026, 12, 19, 11))
+    add_click_at(link, local_dt(2026, 12, 24, 10))
+
+    response = client.get(link_analytics_url(link, {"range": "7d"}))
+    content = response.content.decode()
+    payload = extract_json_script(content, "click-trend-data")
+
+    assert response.status_code == 200
+    assert [point["date"] for point in response.context["trend_series"]] == [
+        "2026-12-18",
+        "2026-12-19",
+        "2026-12-20",
+        "2026-12-21",
+        "2026-12-22",
+        "2026-12-23",
+        "2026-12-24",
+    ]
+    assert [point["count"] for point in response.context["trend_series"]] == [
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        1,
+    ]
+    assert response.context["trend_chart"] == {
+        "labels": [
+            "Dec 18",
+            "Dec 19",
+            "Dec 20",
+            "Dec 21",
+            "Dec 22",
+            "Dec 23",
+            "Dec 24",
+        ],
+        "values": [0, 2, 0, 0, 0, 0, 1],
+    }
+    assert payload == response.context["trend_chart"]
+    assert response.context["trend_summary"] == (
+        "3 clicks across 7 days, peaking at 2 clicks on Dec 19, 2026."
+    )
+    assert 'id="click-trend-chart"' in content
+    assert 'id="click-trend-summary"' in content
+    assert 'role="img"' in content
+    assert content.count('role="img"') == 1
+    assert "View click trend data table" in content
+    assert re.search(
+        r'<th scope="row">Dec 19, 2026</th>\s*<td class="text-end">2</td>',
+        content,
+    )
+    assert re.search(
+        r'<th scope="row">Dec 20, 2026</th>\s*<td class="text-end">0</td>',
+        content,
+    )
+    assert f'src="{CHARTJS_URL}"' in content
+    assert f'integrity="{CHARTJS_SRI}"' in content
+    assert 'src="/static/js/dashboard.js"' in content
+    assert content.index("chart.umd.min.js") < content.index("/static/js/dashboard.js")
+    assert "click-distribution-chart" not in content
+    assert "click-distribution-data" not in content
+
+
+def test_link_analytics_all_time_long_span_uses_monthly_buckets_and_peak_month(client, monkeypatch):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(alice, code="MONTHLD")
+    add_click_at(link, local_dt(2026, 9, 25, 10))
+    add_click_at(link, local_dt(2026, 12, 24, 9))
+
+    response = client.get(link_analytics_url(link, {"range": "all"}))
+    content = response.content.decode()
+    date_range = response.context["date_range"]
+
+    assert response.status_code == 200
+    assert date_range.selected == "all"
+    assert date_range.start_date == date(2026, 9, 25)
+    assert date_range.granularity == "month"
+    assert [point["label"] for point in response.context["trend_series"]] == [
+        "Sep 2026",
+        "Oct 2026",
+        "Nov 2026",
+        "Dec 2026",
+    ]
+    assert [point["count"] for point in response.context["trend_series"]] == [1, 0, 0, 1]
+    assert response.context["peak_label"] == "Peak month"
+    assert metric_value(content, "Peak month") == "Sep 2026"
+    assert "1 click in this month" in content
+    assert "Monthly totals" in content
+    assert "September 2026" in content
+
+
+def test_link_analytics_peak_tie_uses_earliest_period(client, monkeypatch):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(alice, code="PEAKTIE")
+    add_click_at(link, local_dt(2026, 12, 22, 10))
+    add_click_at(link, local_dt(2026, 12, 22, 11))
+    add_click_at(link, local_dt(2026, 12, 23, 10))
+    add_click_at(link, local_dt(2026, 12, 23, 11))
+
+    response = client.get(link_analytics_url(link, {"range": "7d"}))
+
+    assert response.context["peak"]["date"] == "2026-12-22"
+    assert response.context["peak"]["count"] == 2
+
+
+def test_link_analytics_recent_clicks_are_latest_ten_newest_first(client, monkeypatch):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(alice, code="RECENT1")
+    base = local_dt(2026, 12, 23, 10)
+    created = []
+    for minutes in range(12):
+        created.append(add_click_at(link, base + timedelta(minutes=minutes)))
+
+    response = client.get(link_analytics_url(link, {"range": "7d"}))
+    content = response.content.decode()
+    recent_pks = [click.pk for click in response.context["recent_clicks"]]
+
+    assert len(recent_pks) == 10
+    assert recent_pks == [click.pk for click in reversed(created[2:])]
+    assert content.count('<time datetime="') == 10
+    newest = content.index("Dec 23, 2026, 10:11 AM")
+    oldest_shown = content.index("Dec 23, 2026, 10:02 AM")
+    assert newest < oldest_shown
+    assert "Dec 23, 2026, 10:01 AM" not in content
+    assert "Dec 23, 2026, 10:00 AM" not in content
+
+
+def test_link_analytics_recent_clicks_order_same_timestamp_by_pk(client, monkeypatch):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(alice, code="TIEPK01")
+    same_time = local_dt(2026, 12, 23, 10)
+    first = add_click_at(link, same_time)
+    second = add_click_at(link, same_time)
+
+    response = client.get(link_analytics_url(link, {"range": "7d"}))
+    recent_pks = [click.pk for click in response.context["recent_clicks"]]
+
+    assert recent_pks == [second.pk, first.pk]
+
+
+def test_link_analytics_recent_clicks_are_scoped_to_selected_range(client, monkeypatch):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(alice, code="RANGECL")
+    inside = add_click_at(link, local_dt(2026, 12, 23, 10))
+    add_click_at(link, local_dt(2026, 11, 1, 10))
+
+    response = client.get(link_analytics_url(link, {"range": "7d"}))
+    recent_pks = [click.pk for click in response.context["recent_clicks"]]
+
+    assert recent_pks == [inside.pk]
+
+
+def test_link_analytics_escapes_user_controlled_destination_and_code(client, monkeypatch):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(
+        alice,
+        code="<b>1234",
+        destination="https://example.com/?q=<script>alert(1)</script>",
+    )
+    add_click_at(link, local_dt(2026, 12, 23, 10))
+
+    response = client.get(link_analytics_url(link, {"range": "7d"}))
+    content = response.content.decode()
+    payload = extract_json_script(content, "click-trend-data")
+
+    assert response.status_code == 200
+    assert "<script>alert(1)</script>" not in content
+    assert "<b>1234" not in content
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in content
+    assert "&lt;b&gt;1234 performance." in content
+    assert payload["values"] == [0, 0, 0, 0, 0, 1, 0]
+
+
+def test_link_analytics_uses_constant_queries_for_preset(
+    client, monkeypatch, django_assert_num_queries
+):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(alice, code="QLINK01")
+    for minutes in range(12):
+        add_click_at(link, local_dt(2026, 12, 23, 10) + timedelta(minutes=minutes))
+    other = create_link(alice, code="QLINK02")
+    for minutes in range(4):
+        add_click_at(other, local_dt(2026, 12, 23, 12) + timedelta(minutes=minutes))
+
+    with django_assert_num_queries(5):
+        response = client.get(link_analytics_url(link, {"range": "30d"}))
+
+    assert response.status_code == 200
+
+
+def test_link_analytics_uses_constant_queries_for_all_time(
+    client, monkeypatch, django_assert_num_queries
+):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(alice, code="QLINK03")
+    for minutes in range(4):
+        add_click_at(link, local_dt(2026, 12, 23, 10) + timedelta(minutes=minutes))
+
+    with django_assert_num_queries(6):
+        response = client.get(link_analytics_url(link, {"range": "all"}))
+
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize("method", ["post", "put", "patch", "delete"])
+def test_link_analytics_rejects_unsafe_methods(client, monkeypatch, method):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(alice, code="NOPOST1")
+
+    response = getattr(client, method)(reverse("dashboard:link-detail", args=[link.pk]))
+
+    assert response.status_code == 405
+
+
+def test_link_list_shows_analytics_action_for_owned_links(client):
+    alice = login_user(client)
+    own_link = create_link(alice, code="LISTANA")
+    bob = create_user(username="bob")
+    bob_link = create_link(bob, code="BOBLIST")
+
+    response = client.get(reverse("shortener:list"))
+    content = response.content.decode()
+
+    assert response.status_code == 200
+    analytics_href = reverse("dashboard:link-detail", args=[own_link.pk])
+    analytics_anchor = re.search(
+        rf'<a\b[^>]*href="{re.escape(analytics_href)}"[^>]*>.*?</a>',
+        content,
+        re.DOTALL,
+    )
+    assert analytics_anchor is not None
+    assert 'aria-label="View analytics for /LISTANA"' in analytics_anchor.group(0)
+    assert "Analytics" in analytics_anchor.group(0)
+    assert f'href="/dashboard/links/{bob_link.pk}/"' not in content
+    assert f'href="{reverse("shortener:edit", args=[own_link.pk])}"' in content
+    assert f'href="{reverse("shortener:delete", args=[own_link.pk])}"' in content

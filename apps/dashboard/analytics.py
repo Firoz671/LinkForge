@@ -12,6 +12,7 @@ from django.utils.formats import date_format
 from apps.shortener.models import Click, ShortURL
 
 RECENT_LINKS_LIMIT = 5
+RECENT_CLICKS_LIMIT = 10
 TOP_LINKS_LIMIT = 5
 DEFAULT_RANGE = "30d"
 PRESET_RANGES = {"7d": 7, "30d": 30, "90d": 90}
@@ -367,4 +368,26 @@ def get_analytics_overview(user, date_range):
         "active_links_count": len(positive_links),
         "top_links": top_links,
         "distribution": distribution,
+    }
+
+
+def get_link_analytics(link, date_range):
+    """Return date-filtered click analytics for a single link."""
+    clicks = Click.objects.filter(short_url=link)
+    trend_series = get_click_trend(clicks, date_range)
+    period_total_clicks = sum(point["count"] for point in trend_series)
+    peak = None
+    if period_total_clicks:
+        peak = max(trend_series, key=lambda point: point["count"])
+    recent_clicks = list(
+        clicks.filter(
+            clicked_at__gte=date_range.start_dt,
+            clicked_at__lt=date_range.end_dt,
+        ).order_by("-clicked_at", "-pk")[:RECENT_CLICKS_LIMIT]
+    )
+    return {
+        "trend_series": trend_series,
+        "period_total_clicks": period_total_clicks,
+        "peak": peak,
+        "recent_clicks": recent_clicks,
     }
