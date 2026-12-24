@@ -19,6 +19,10 @@ from apps.shortener.codes import (
     generate_short_code,
 )
 from apps.shortener.models import ShortURL
+from apps.shortener.validators import (
+    MAX_DESTINATION_URL_LENGTH,
+    validate_destination_url,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -247,3 +251,170 @@ def test_short_url_is_registered_in_admin():
     model_admin = admin.site._registry[ShortURL]
     assert "created_at" in model_admin.readonly_fields
     assert "updated_at" in model_admin.readonly_fields
+
+
+# Destination URL validation
+
+VALID_DESTINATION_URLS = [
+    "https://example.com",
+    "http://example.com",
+    "https://example.com/path/to/page?x=1&y=two#section",
+    "https://sub.domain.example.co.uk:8443/a/b",
+    "http://localhost:8000/path",
+    "http://127.0.0.1:8000/test",
+    "https://[2001:db8::1]/path",
+    "https://example.com/%D9%85?q=test%20ok",
+    "https://münich.example/straße",
+    "https://example.com/100%25",
+    "HTTP://Example.com/Path",
+    "https://example.com:65535/path",
+    "https://does-not-exist.invalid/path",
+]
+
+INVALID_DESTINATION_URLS = [
+    "",
+    "   ",
+    "example.com",
+    "www.example.com/path",
+    "//example.com/path",
+    "/relative/path",
+    "relative/path",
+    "http://",
+    "https:///path",
+    "http:/example.com",
+    "://example.com",
+    "javascript:alert(1)",
+    "JAVASCRIPT:alert(1)",
+    "data:text/html,<script>alert(1)</script>",
+    "vbscript:msgbox(1)",
+    "file:///etc/passwd",
+    "ftp://example.com/file",
+    "ftps://example.com/file",
+    "mailto:user@example.com",
+    "tel:+1234567890",
+    "https://user:pass@example.com/",
+    "https://user@example.com/",
+    "https://user:@example.com/",
+    "https://:pass@example.com/",
+    "https://@example.com/",
+    "https://example.com:99999/",
+    "https://example.com:65536/",
+    "https://example.com:abc/",
+    "https://[::1/path",
+    "https://exa mple.com/",
+    " https://example.com/",
+    "https://example.com/ ",
+    "https://example.com/\npath",
+    "https://example.com/\r\nX-Injected: 1",
+    "https://example.com/\tpath",
+    "https://example.com/\x00path",
+    "https://example.com/\x1fpath",
+    "https://example.com/\x7fpath",
+    "https://example.com/\x85path",
+    "https://example.com/\u00a0path",
+    "https://example.com\\path",
+    "https:\\\\evil.example",
+    "https://example.com\\@evil.example/path",
+    "https://example.com/%",
+    "https://example.com/%2",
+    "https://example.com/%zz",
+    "https://example.com/100%",
+    "https://example.com/?q=100%",
+    "https://.example.com/",
+    "https://example..com/",
+]
+
+
+@pytest.mark.parametrize("url", VALID_DESTINATION_URLS)
+def test_validator_accepts_safe_http_and_https_urls(url):
+    validate_destination_url(url)
+
+
+@pytest.mark.parametrize("url", INVALID_DESTINATION_URLS)
+def test_validator_rejects_invalid_or_unsafe_urls(url):
+    with pytest.raises(ValidationError):
+        validate_destination_url(url)
+
+
+@pytest.mark.parametrize("value", [None, 123, b"https://example.com", ["https://example.com"]])
+def test_validator_rejects_non_string_values(value):
+    with pytest.raises(ValidationError):
+        validate_destination_url(value)
+
+
+def test_validator_accepts_url_at_exact_max_length():
+    prefix = "https://example.com/"
+    url = prefix + "a" * (MAX_DESTINATION_URL_LENGTH - len(prefix))
+
+    assert len(url) == MAX_DESTINATION_URL_LENGTH
+    validate_destination_url(url)
+
+
+def test_validator_rejects_url_over_max_length():
+    prefix = "https://example.com/"
+    url = prefix + "a" * (MAX_DESTINATION_URL_LENGTH - len(prefix) + 1)
+
+    assert len(url) == MAX_DESTINATION_URL_LENGTH + 1
+    with pytest.raises(ValidationError) as exc_info:
+        validate_destination_url(url)
+
+    assert "2048" in exc_info.value.messages[0]
+
+
+@pytest.mark.parametrize(
+    ("url", "expected_message"),
+    [
+        ("ftp://example.com/file", "valid http:// or https:// URL"),
+        ("https://example.com\\path", "control characters, whitespace, or backslashes"),
+        ("https://example.com/\npath", "control characters, whitespace, or backslashes"),
+        ("https://user:pass@example.com/", "username or password"),
+        ("https://user@example.com/", "username or password"),
+    ],
+)
+def test_validator_returns_clear_error_messages(url, expected_message):
+    with pytest.raises(ValidationError) as exc_info:
+        validate_destination_url(url)
+
+    assert expected_message in exc_info.value.messages[0]
+
+
+def test_validator_does_not_make_network_requests():
+    with (
+        patch("urllib.request.urlopen", side_effect=AssertionError("network access")),
+        patch("socket.create_connection", side_effect=AssertionError("network access")),
+    ):
+        validate_destination_url("https://does-not-exist.invalid/path")
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "ftp://example.com/file",
+        "javascript:alert(1)",
+        "https://user:pass@example.com/",
+        "https://example.com\\path",
+        "https://example.com/\npath",
+        "https://example.com/%zz",
+    ],
+)
+def test_model_full_clean_rejects_unsafe_destination_urls(url):
+    link = ShortURL(
+        owner=create_user(),
+        destination_url=url,
+        short_code="Ab12Cd9",
+    )
+
+    with pytest.raises(ValidationError) as exc_info:
+        link.full_clean()
+
+    assert "destination_url" in exc_info.value.message_dict
+
+
+def test_model_full_clean_accepts_valid_destination_url():
+    link = ShortURL(
+        owner=create_user(),
+        destination_url=DESTINATION,
+        short_code="Ab12Cd9",
+    )
+
+    link.full_clean()

@@ -11,6 +11,7 @@ from .codes import (
     ShortCodeGenerationError,
     generate_short_code,
 )
+from .validators import validate_destination_url
 
 short_code_validator = RegexValidator(
     regex=rf"^{SHORT_CODE_PATTERN}$",
@@ -54,7 +55,10 @@ class ShortURL(models.Model):
         on_delete=models.CASCADE,
         related_name="short_urls",
     )
-    destination_url = models.URLField(max_length=2048)
+    destination_url = models.URLField(
+        max_length=2048,
+        validators=[validate_destination_url],
+    )
     short_code = models.CharField(
         max_length=SHORT_CODE_LENGTH,
         unique=True,
