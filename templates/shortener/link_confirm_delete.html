@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}Delete short link — LinkForge{% endblock %}
+
+{% block meta_description %}Confirm permanent deletion of a LinkForge short link and its click history.{% endblock %}
+
+{% block body_class %}links-page{% endblock %}
+
+{% block content %}
+<main id="main-content" class="links-main">
+  <section class="links-section" aria-labelledby="delete-link-title">
+    <div class="container">
+      <div class="links-shell links-shell--narrow">
+        <div class="links-card delete-card">
+          <header class="links-card__header">
+            <span class="links-card__icon links-card__icon--danger" aria-hidden="true">
+              <svg class="icon" aria-hidden="true"><use href="#icon-trash"></use></svg>
+            </span>
+            <p class="links-eyebrow links-eyebrow--danger">Delete short link</p>
+            <h1 class="links-title" id="delete-link-title">Delete this link?</h1>
+            <p class="links-lead">
+              This permanently removes the short link and its recorded click history. This action
+              cannot be undone.
+            </p>
+          </header>
+
+          <div class="delete-summary">
+            <div>
+              <span class="link-card__label">Short link</span>
+              <p class="link-card__short delete-summary__short">
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-link"></use></svg>
+                <span>{{ request.scheme }}://{{ request.get_host }}{% url 'shortener:redirect' link.short_code %}</span>
+              </p>
+            </div>
+            <div>
+              <span class="link-card__label">Destination</span>
+              <p class="link-card__destination-url">{{ link.destination_url }}</p>
+            </div>
+            <div class="delete-summary__meta">
+              <span>{{ link.click_count }} recorded click{{ link.click_count|pluralize }}</span>
+              <span>Created {{ link.created_at|date:"M j, Y" }}</span>
+            </div>
+          </div>
+
+          <form method="post" action="{% url 'shortener:delete' link.pk %}" class="delete-form">
+            {% csrf_token %}
+            <div class="link-form__actions">
+              <button type="submit" class="btn btn-danger btn-lg">
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-trash"></use></svg>
+                Delete short link
+              </button>
+              <a class="btn btn-ghost btn-lg" href="{% url 'shortener:list' %}">Cancel</a>
+            </div>
+          </form>
+        </div>
+
+        <p class="auth-footnote">&copy; {% now "Y" %} LinkForge. Built for clean, confident sharing.</p>
+      </div>
+    </div>
+  </section>
+</main>
+{% endblock %}

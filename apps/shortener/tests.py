@@ -1381,3 +1381,203 @@ def test_list_shows_edit_action_only_for_owners_links(client):
     assert response.status_code == 200
     assert f'href="/links/{own_link.pk}/edit/"' in content
     assert f'href="/links/{bob_link.pk}/edit/"' not in content
+
+
+# Owner deletion
+
+
+def test_delete_url_resolves():
+    assert reverse("shortener:delete", args=[42]) == "/links/42/delete/"
+
+
+def test_delete_requires_login(client):
+    link = create_link(create_user(), code="Ab12Cd9")
+    link.record_click()
+    delete_url = reverse("shortener:delete", args=[link.pk])
+    expected_login = f"/accounts/login/?next={delete_url}"
+
+    get_response = client.get(delete_url)
+    post_response = client.post(delete_url)
+
+    assert get_response.status_code == 302
+    assert get_response["Location"] == expected_login
+    assert post_response.status_code == 302
+    assert post_response["Location"] == expected_login
+    assert ShortURL.objects.filter(pk=link.pk).exists()
+    assert Click.objects.filter(short_url=link).count() == 1
+
+
+def test_delete_confirmation_page_does_not_delete(client):
+    owner = login_user(client)
+    link = create_link(owner, code="Ab12Cd9")
+    link.record_click()
+    link.record_click()
+
+    response = client.get(reverse("shortener:delete", args=[link.pk]))
+    content = response.content.decode()
+    template_names = [template.name for template in response.templates]
+
+    assert response.status_code == 200
+    assert "shortener/link_confirm_delete.html" in template_names
+    assert "base.html" in template_names
+    assert response.context["link"] == link
+    assert "Delete short link" in content
+    assert "Delete this link?" in content
+    assert "This permanently removes the short link and its recorded click history." in content
+    assert "http://testserver/Ab12Cd9" in content
+    assert DESTINATION in content
+    assert "2 recorded clicks" in content
+    assert f'action="/links/{link.pk}/delete/"' in content
+    assert 'name="csrfmiddlewaretoken"' in content
+    assert 'href="/links/"' in content
+    assert ShortURL.objects.filter(pk=link.pk).exists()
+    assert Click.objects.filter(short_url=link).count() == 2
+
+
+def test_owner_can_delete_link_and_clicks_cascade(client):
+    owner = login_user(client)
+    link = create_link(owner, code="Ab12Cd9", destination="https://example.com/doomed")
+    link.record_click()
+    link.record_click()
+    delete_url = reverse("shortener:delete", args=[link.pk])
+
+    response = client.post(delete_url, follow=True)
+
+    content = response.content.decode()
+    assert response.status_code == 200
+    assert response.redirect_chain == [("/links/", 302)]
+    assert "alert-success" in content
+    assert "Short link /Ab12Cd9 deleted." in content
+    assert "No short links yet." in content
+    assert "https://example.com/doomed" not in content
+    assert not ShortURL.objects.filter(pk=link.pk).exists()
+    assert Click.objects.count() == 0
+    assert client.get("/Ab12Cd9").status_code == 404
+
+
+def test_delete_only_removes_the_selected_owned_link(client):
+    owner = login_user(client)
+    kept = create_link(owner, code="KEEP123", destination="https://example.com/kept")
+    doomed = create_link(owner, code="GONE123", destination="https://example.com/doomed")
+    kept.record_click()
+    doomed.record_click()
+
+    response = client.post(reverse("shortener:delete", args=[doomed.pk]))
+
+    assert response.status_code == 302
+    assert list(ShortURL.objects.all()) == [kept]
+    assert Click.objects.filter(short_url=kept).count() == 1
+    assert Click.objects.filter(short_url=doomed).count() == 0
+    redirect_response = client.get("/KEEP123")
+    assert redirect_response.status_code == 302
+    assert redirect_response["Location"] == "https://example.com/kept"
+
+
+def test_other_users_link_returns_404_on_delete_get_and_post(client):
+    bob = create_user(username="bob", email="bob@example.com")
+    link = create_link(
+        bob,
+        code="BOB1234",
+        destination="https://example.com/bob-kept",
+    )
+    link.record_click()
+    login_user(client)
+    delete_url = reverse("shortener:delete", args=[link.pk])
+
+    get_response = client.get(delete_url)
+    post_response = client.post(delete_url)
+
+    assert get_response.status_code == 404
+    assert post_response.status_code == 404
+    assert ShortURL.objects.filter(pk=link.pk).exists()
+    assert Click.objects.filter(short_url=link).count() == 1
+    link.refresh_from_db()
+    assert link.destination_url == "https://example.com/bob-kept"
+    assert link.owner == bob
+
+
+def test_delete_nonexistent_link_returns_404(client):
+    login_user(client)
+    missing_url = reverse("shortener:delete", args=[999999])
+
+    get_response = client.get(missing_url)
+    post_response = client.post(missing_url)
+
+    assert get_response.status_code == 404
+    assert post_response.status_code == 404
+    assert ShortURL.objects.count() == 0
+
+
+@pytest.mark.parametrize("method", ["put", "patch", "delete"])
+def test_delete_rejects_methods_other_than_get_and_post(client, method):
+    owner = login_user(client)
+    link = create_link(owner)
+    delete_url = reverse("shortener:delete", args=[link.pk])
+
+    response = getattr(client, method)(delete_url)
+
+    assert response.status_code == 405
+    assert ShortURL.objects.filter(pk=link.pk).exists()
+
+
+def test_delete_post_without_csrf_token_is_rejected():
+    csrf_client = Client(enforce_csrf_checks=True)
+    owner = create_user(username="alice", email="alice@example.com")
+    link = create_link(owner, code="Ab12Cd9")
+    link.record_click()
+    csrf_client.force_login(owner)
+
+    response = csrf_client.post(reverse("shortener:delete", args=[link.pk]))
+
+    assert response.status_code == 403
+    assert ShortURL.objects.filter(pk=link.pk).exists()
+    assert Click.objects.filter(short_url=link).count() == 1
+
+
+def test_delete_post_with_csrf_token_succeeds():
+    csrf_client = Client(enforce_csrf_checks=True)
+    owner = create_user(username="alice", email="alice@example.com")
+    link = create_link(owner, code="Ab12Cd9")
+    csrf_client.force_login(owner)
+    delete_url = reverse("shortener:delete", args=[link.pk])
+    page = csrf_client.get(delete_url)
+    token = page.cookies["csrftoken"].value
+
+    response = csrf_client.post(
+        delete_url,
+        {"csrfmiddlewaretoken": token},
+    )
+
+    assert response.status_code == 302
+    assert response["Location"] == "/links/"
+    assert not ShortURL.objects.filter(pk=link.pk).exists()
+
+
+def test_delete_confirmation_escapes_user_controlled_destination(client):
+    owner = login_user(client)
+    link = create_link(
+        owner,
+        code="Ab12Cd9",
+        destination="https://example.com/?q=<script>alert(1)</script>",
+    )
+
+    response = client.get(reverse("shortener:delete", args=[link.pk]))
+    content = response.content.decode()
+
+    assert response.status_code == 200
+    assert "<script>alert(1)</script>" not in content
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in content
+
+
+def test_list_shows_delete_action_only_for_owners_links(client):
+    alice = login_user(client)
+    own_link = create_link(alice, code="OWN1234")
+    bob = create_user(username="bob", email="bob@example.com")
+    bob_link = create_link(bob, code="BOB1234")
+
+    response = client.get(reverse("shortener:list"))
+    content = response.content.decode()
+
+    assert response.status_code == 200
+    assert f'href="/links/{own_link.pk}/delete/"' in content
+    assert f'href="/links/{bob_link.pk}/delete/"' not in content

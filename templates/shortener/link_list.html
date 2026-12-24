@@ -56,9 +56,21 @@
                     </span>
                   </div>
                   <div class="link-card__actions">
-                    <a class="link-card__action" href="{% url 'shortener:edit' link.pk %}">
+                    <a
+                      class="link-card__action"
+                      href="{% url 'shortener:edit' link.pk %}"
+                      aria-label="Edit destination for /{{ link.short_code }}"
+                    >
                       <svg class="icon icon--xs" aria-hidden="true"><use href="#icon-edit"></use></svg>
                       Edit
+                    </a>
+                    <a
+                      class="link-card__action link-card__action--danger"
+                      href="{% url 'shortener:delete' link.pk %}"
+                      aria-label="Delete short link /{{ link.short_code }}"
+                    >
+                      <svg class="icon icon--xs" aria-hidden="true"><use href="#icon-trash"></use></svg>
+                      Delete
                     </a>
                   </div>
                 </footer>

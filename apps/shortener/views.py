@@ -9,7 +9,7 @@ from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.views.decorators.http import require_safe
-from django.views.generic import CreateView, ListView, UpdateView
+from django.views.generic import CreateView, DeleteView, ListView, UpdateView
 
 from .codes import ShortCodeGenerationError
 from .forms import ShortURLForm
@@ -74,6 +74,27 @@ class LinkUpdateView(LoginRequiredMixin, UpdateView):
             self.request,
             f"Destination updated for /{self.object.short_code}.",
         )
+        return response
+
+    def get_success_url(self):
+        return reverse("shortener:list")
+
+
+class LinkDeleteView(LoginRequiredMixin, DeleteView):
+    """Confirm and delete a link owned by the signed-in user."""
+
+    model = ShortURL
+    template_name = "shortener/link_confirm_delete.html"
+    context_object_name = "link"
+    http_method_names = ["get", "post"]
+
+    def get_queryset(self):
+        return ShortURL.objects.filter(owner=self.request.user)
+
+    def form_valid(self, form):
+        short_code = self.object.short_code
+        response = super().form_valid(form)
+        messages.success(self.request, f"Short link /{short_code} deleted.")
         return response
 
     def get_success_url(self):
