@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}Server error — LinkForge{% endblock %}
+
+{% block meta_description %}LinkForge ran into an unexpected problem while preparing this page.{% endblock %}
+
+{% block body_class %}auth-page error-page{% endblock %}
+
+{% block content %}
+  {% include "partials/_error_page.html" with error_icon="bolt" error_eyebrow="Error 500" error_title="Something went wrong on our side." error_lead="LinkForge hit an unexpected problem while preparing this page. Please try again in a moment." error_note="Your account and links were not changed by this error." %}
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}Bad request — LinkForge{% endblock %}
+
+{% block meta_description %}LinkForge could not understand this request.{% endblock %}
+
+{% block body_class %}auth-page error-page{% endblock %}
+
+{% block content %}
+  {% include "partials/_error_page.html" with error_icon="shield" error_eyebrow="Error 400" error_title="That request could not be understood." error_lead="The address may be incomplete or malformed. Check the URL and try again." error_note="No account or link settings were changed." %}
+{% endblock %}

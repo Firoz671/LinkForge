@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}Page not found — LinkForge{% endblock %}
+
+{% block meta_description %}The page you requested could not be found on LinkForge.{% endblock %}
+
+{% block body_class %}auth-page error-page{% endblock %}
+
+{% block content %}
+  {% include "partials/_error_page.html" with error_icon="link" error_eyebrow="Error 404" error_title="We couldn't find that page." error_lead="The address may be mistyped, or the page may have moved. Head back home or open your dashboard to keep going." error_note="Double-check the short code or return home to create a new short link." %}
+{% endblock %}

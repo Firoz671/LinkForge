@@ -1,0 +1,43 @@
+<main id="main-content" class="auth-main">
+  <section class="auth-section" aria-labelledby="error-title">
+    <div class="container">
+      <div class="auth-shell">
+        <div class="auth-card error-card">
+          <header class="auth-card__header error-card__header">
+            <span class="auth-card__icon" aria-hidden="true">
+              <svg class="icon" aria-hidden="true"><use href="#icon-{{ error_icon }}"></use></svg>
+            </span>
+            <p class="auth-card__eyebrow">{{ error_eyebrow }}</p>
+            <h1 class="auth-card__title" id="error-title">{{ error_title }}</h1>
+            <p class="auth-card__lead">{{ error_lead }}</p>
+          </header>
+
+          <div class="error-card__actions">
+            <a class="btn btn-brand btn-lg" href="{% url 'home' %}">
+              Return home
+              <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+            </a>
+            {% if user.is_authenticated %}
+              <a class="btn btn-ghost btn-lg" href="{% url 'dashboard:overview' %}">
+                Open dashboard
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-chart"></use></svg>
+              </a>
+            {% else %}
+              <a class="btn btn-ghost btn-lg" href="{% url 'accounts:login' %}">
+                Login
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-log-in"></use></svg>
+              </a>
+            {% endif %}
+          </div>
+
+          <p class="auth-trust">
+            <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-shield"></use></svg>
+            <span>{{ error_note }}</span>
+          </p>
+        </div>
+
+        <p class="auth-footnote">&copy; {% now "Y" %} LinkForge. Built for clean, confident sharing.</p>
+      </div>
+    </div>
+  </section>
+</main>
