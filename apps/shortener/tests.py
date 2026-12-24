@@ -9,6 +9,7 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.shortener.codes import (
@@ -418,3 +419,138 @@ def test_model_full_clean_accepts_valid_destination_url():
     )
 
     link.full_clean()
+
+
+# Short-link redirection
+
+
+def test_redirect_url_resolves():
+    assert reverse("shortener:redirect", args=["Ab12Cd9"]) == "/Ab12Cd9"
+
+
+def test_short_link_redirects_anonymously_with_302_and_no_store(client):
+    owner = create_user()
+    create_link(owner, code="Ab12Cd9", destination=DESTINATION)
+
+    response = client.get("/Ab12Cd9")
+
+    assert response.status_code == 302
+    assert response["Location"] == DESTINATION
+    assert response["Cache-Control"] == "no-store"
+    assert "_auth_user_id" not in client.session
+
+
+def test_short_link_redirects_to_http_destination(client):
+    owner = create_user()
+    create_link(owner, code="Plain12", destination="http://example.com/plain")
+
+    response = client.get("/Plain12")
+
+    assert response.status_code == 302
+    assert response["Location"] == "http://example.com/plain"
+    assert response["Cache-Control"] == "no-store"
+
+
+def test_short_code_lookup_is_case_sensitive(client):
+    owner = create_user()
+    create_link(owner, code="Ab12Cd9", destination="https://example.com/mixed")
+    create_link(owner, code="ab12cd9", destination="https://example.com/lower")
+
+    mixed = client.get("/Ab12Cd9")
+    lower = client.get("/ab12cd9")
+
+    assert mixed.status_code == 302
+    assert mixed["Location"] == "https://example.com/mixed"
+    assert lower.status_code == 302
+    assert lower["Location"] == "https://example.com/lower"
+
+
+def test_short_code_with_wrong_case_returns_404(client):
+    create_link(create_user(), code="Ab12Cd9")
+
+    response = client.get("/ab12cd9")
+
+    assert response.status_code == 404
+
+
+def test_unknown_short_code_returns_404(client):
+    response = client.get("/Zz99Zz9")
+
+    assert response.status_code == 404
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/Ab12Cd9/",
+        "/Ab12Cd",
+        "/Ab12Cd90",
+        "/Ab12-Cd",
+        "/Ab12_Cd",
+        "/Ab12Cd9/extra",
+    ],
+)
+def test_malformed_or_non_matching_paths_do_not_redirect(client, path):
+    create_link(create_user(), code="Ab12Cd9")
+
+    response = client.get(path)
+
+    assert response.status_code == 404
+
+
+def test_redirect_ignores_next_query_parameter(client):
+    create_link(create_user(), code="Ab12Cd9", destination="https://example.com/landing")
+
+    response = client.get("/Ab12Cd9?next=https://evil.example/phish")
+
+    assert response.status_code == 302
+    assert response["Location"] == "https://example.com/landing"
+
+
+def test_head_request_returns_redirect_headers(client):
+    create_link(create_user(), code="Ab12Cd9")
+
+    response = client.head("/Ab12Cd9")
+
+    assert response.status_code == 302
+    assert response["Location"] == DESTINATION
+    assert response["Cache-Control"] == "no-store"
+    assert response.content == b""
+
+
+@pytest.mark.parametrize("method", ["post", "put", "patch", "delete"])
+def test_unsafe_methods_are_rejected(client, method):
+    create_link(create_user(), code="Ab12Cd9")
+
+    response = getattr(client, method)("/Ab12Cd9")
+
+    assert response.status_code == 405
+
+
+@pytest.mark.parametrize(
+    "tampered_destination",
+    [
+        "javascript:alert(1)",
+        "data:text/html,<script>alert(1)</script>",
+        "ftp://example.com/file",
+        "https://user:pass@example.com/",
+        "https://example.com\\path",
+        "https://example.com/\npath",
+        "HTTPS://example.com/%zz",
+    ],
+)
+def test_tampered_invalid_destination_is_never_redirected(client, tampered_destination):
+    link = create_link(create_user(), code="Ab12Cd9")
+    ShortURL.objects.filter(pk=link.pk).update(destination_url=tampered_destination)
+
+    response = client.get("/Ab12Cd9")
+
+    assert response.status_code == 404
+    assert "Location" not in response
+
+
+def test_existing_routes_take_priority_over_short_links(client):
+    assert client.get(reverse("home")).status_code == 200
+    assert client.get(reverse("accounts:login")).status_code == 200
+    assert client.get(reverse("accounts:register")).status_code == 200
+    assert client.get("/admin/login/").status_code == 200
