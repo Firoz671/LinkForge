@@ -1,0 +1,54 @@
+<section class="dashboard-panel" aria-labelledby="{{ trend_title_id }}">
+  <div class="dashboard-panel__header">
+    <div>
+      <p class="dashboard-panel__eyebrow">Click trend</p>
+      <h2 class="dashboard-panel__title" id="{{ trend_title_id }}">Clicks over time</h2>
+    </div>
+  </div>
+  <p class="dashboard-panel__lead">
+    {{ period_total_clicks }} click{{ period_total_clicks|pluralize }} recorded across
+    {{ trend_series|length }} {{ date_range.granularity }} bucket{{ trend_series|length|pluralize }},
+    zero-filled for periods without clicks.
+  </p>
+  <div class="dashboard-chart" data-chart-container>
+    <div class="dashboard-chart__canvas-wrap">
+      <canvas
+        id="click-trend-chart"
+        class="dashboard-chart__canvas"
+        role="img"
+        aria-label="Line chart of clicks per {{ date_range.granularity }}{% if link %} for /{{ link.short_code }} in the selected date range{% else %} for the selected date range{% endif %}"
+        aria-describedby="click-trend-summary"
+      >
+        Click trend chart. The summary and data table below contain the same information.
+      </canvas>
+    </div>
+    <p class="dashboard-chart__fallback" data-chart-fallback hidden>
+      The interactive chart could not be displayed. The summary and data table below
+      contain the same information.
+    </p>
+    <p id="click-trend-summary" class="dashboard-chart__summary">{{ trend_summary }}</p>
+  </div>
+  {{ trend_chart|json_script:"click-trend-data" }}
+  <details class="dashboard-data">
+    <summary>View click trend data table</summary>
+    <div class="table-responsive">
+      <table class="table dashboard-table align-middle mb-0">
+        <caption class="visually-hidden">Clicks per {{ date_range.granularity }}{% if link %} for /{{ link.short_code }}{% endif %} in the selected date range</caption>
+        <thead>
+          <tr>
+            <th scope="col">Period</th>
+            <th scope="col" class="text-end">Clicks</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for point in trend_series %}
+            <tr>
+              <th scope="row">{{ point.full_label }}</th>
+              <td class="text-end">{{ point.count }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+</section>

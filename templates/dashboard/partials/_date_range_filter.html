@@ -1,0 +1,80 @@
+<section class="dashboard-panel dashboard-filter" aria-labelledby="{{ filter_title_id }}">
+  <div class="dashboard-filter__header">
+    <div>
+      <p class="dashboard-panel__eyebrow">Date range</p>
+      <h2 class="dashboard-panel__title" id="{{ filter_title_id }}">{{ filter_title }}</h2>
+    </div>
+    <p class="dashboard-filter__summary">
+      {% if date_range.selected == "all" %}All time{% else %}Showing{% endif %}
+      <strong>{{ date_range.start_date|date:"M j, Y" }}</strong>
+      {% if date_range.start_date != date_range.end_date %}
+        to <strong>{{ date_range.end_date|date:"M j, Y" }}</strong>
+      {% endif %}
+      <span aria-hidden="true">&middot;</span>
+      {{ granularity_label }}
+    </p>
+  </div>
+
+  {% if date_range.notice %}
+    <div class="dashboard-notice" role="alert">
+      <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-shield"></use></svg>
+      <span>{{ date_range.notice }}</span>
+    </div>
+  {% endif %}
+
+  <div class="dashboard-filter__controls">
+    <div class="dashboard-filter__presets" role="group" aria-label="Preset date ranges">
+      <a
+        class="dashboard-preset{% if date_range.selected == '7d' %} is-active{% endif %}"
+        href="{{ filter_base_url }}?range=7d"
+        {% if date_range.selected == "7d" %}aria-current="true"{% endif %}
+      >7 days</a>
+      <a
+        class="dashboard-preset{% if date_range.selected == '30d' %} is-active{% endif %}"
+        href="{{ filter_base_url }}?range=30d"
+        {% if date_range.selected == "30d" %}aria-current="true"{% endif %}
+      >30 days</a>
+      <a
+        class="dashboard-preset{% if date_range.selected == '90d' %} is-active{% endif %}"
+        href="{{ filter_base_url }}?range=90d"
+        {% if date_range.selected == "90d" %}aria-current="true"{% endif %}
+      >90 days</a>
+      <a
+        class="dashboard-preset{% if date_range.selected == 'all' %} is-active{% endif %}"
+        href="{{ filter_base_url }}?range=all"
+        {% if date_range.selected == "all" %}aria-current="true"{% endif %}
+      >All time</a>
+    </div>
+
+    <form
+      class="dashboard-custom-range"
+      method="get"
+      action="{{ filter_base_url }}"
+      aria-label="Custom date range"
+    >
+      <div class="dashboard-custom-range__field">
+        <label for="{{ filter_prefix }}-start-date">Start date</label>
+        <input
+          class="form-control"
+          type="date"
+          id="{{ filter_prefix }}-start-date"
+          name="start"
+          value="{{ custom_start }}"
+          max="{{ today_iso }}"
+        >
+      </div>
+      <div class="dashboard-custom-range__field">
+        <label for="{{ filter_prefix }}-end-date">End date</label>
+        <input
+          class="form-control"
+          type="date"
+          id="{{ filter_prefix }}-end-date"
+          name="end"
+          value="{{ custom_end }}"
+          max="{{ today_iso }}"
+        >
+      </div>
+      <button type="submit" class="btn btn-brand">Apply custom range</button>
+    </form>
+  </div>
+</section>

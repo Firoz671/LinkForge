@@ -55,86 +55,8 @@
           </dl>
         </section>
 
-        <section class="dashboard-panel dashboard-filter" aria-labelledby="link-date-range-title">
-          <div class="dashboard-filter__header">
-            <div>
-              <p class="dashboard-panel__eyebrow">Date range</p>
-              <h2 class="dashboard-panel__title" id="link-date-range-title">Filter link analytics</h2>
-            </div>
-            <p class="dashboard-filter__summary">
-              {% if date_range.selected == "all" %}All time{% else %}Showing{% endif %}
-              <strong>{{ date_range.start_date|date:"M j, Y" }}</strong>
-              {% if date_range.start_date != date_range.end_date %}
-                to <strong>{{ date_range.end_date|date:"M j, Y" }}</strong>
-              {% endif %}
-              <span aria-hidden="true">&middot;</span>
-              {{ granularity_label }}
-            </p>
-          </div>
-
-          {% if date_range.notice %}
-            <div class="dashboard-notice" role="alert">
-              <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-shield"></use></svg>
-              <span>{{ date_range.notice }}</span>
-            </div>
-          {% endif %}
-
-          <div class="dashboard-filter__controls">
-            <div class="dashboard-filter__presets" role="group" aria-label="Preset date ranges">
-              <a
-                class="dashboard-preset{% if date_range.selected == '7d' %} is-active{% endif %}"
-                href="{% url 'dashboard:link-detail' link.pk %}?range=7d"
-                {% if date_range.selected == "7d" %}aria-current="true"{% endif %}
-              >7 days</a>
-              <a
-                class="dashboard-preset{% if date_range.selected == '30d' %} is-active{% endif %}"
-                href="{% url 'dashboard:link-detail' link.pk %}?range=30d"
-                {% if date_range.selected == "30d" %}aria-current="true"{% endif %}
-              >30 days</a>
-              <a
-                class="dashboard-preset{% if date_range.selected == '90d' %} is-active{% endif %}"
-                href="{% url 'dashboard:link-detail' link.pk %}?range=90d"
-                {% if date_range.selected == "90d" %}aria-current="true"{% endif %}
-              >90 days</a>
-              <a
-                class="dashboard-preset{% if date_range.selected == 'all' %} is-active{% endif %}"
-                href="{% url 'dashboard:link-detail' link.pk %}?range=all"
-                {% if date_range.selected == "all" %}aria-current="true"{% endif %}
-              >All time</a>
-            </div>
-
-            <form
-              class="dashboard-custom-range"
-              method="get"
-              action="{% url 'dashboard:link-detail' link.pk %}"
-              aria-label="Custom date range"
-            >
-              <div class="dashboard-custom-range__field">
-                <label for="link-start-date">Start date</label>
-                <input
-                  class="form-control"
-                  type="date"
-                  id="link-start-date"
-                  name="start"
-                  value="{{ custom_start }}"
-                  max="{{ today_iso }}"
-                >
-              </div>
-              <div class="dashboard-custom-range__field">
-                <label for="link-end-date">End date</label>
-                <input
-                  class="form-control"
-                  type="date"
-                  id="link-end-date"
-                  name="end"
-                  value="{{ custom_end }}"
-                  max="{{ today_iso }}"
-                >
-              </div>
-              <button type="submit" class="btn btn-brand">Apply custom range</button>
-            </form>
-          </div>
-        </section>
+        {% url 'dashboard:link-detail' link.pk as date_filter_url %}
+        {% include "dashboard/partials/_date_range_filter.html" with filter_title="Filter link analytics" filter_title_id="link-date-range-title" filter_prefix="link" filter_base_url=date_filter_url %}
 
         <section class="dashboard-metrics" aria-label="Link analytics summary for the selected range">
           <article class="dashboard-metric">
@@ -172,60 +94,7 @@
 
         {% if period_total_clicks %}
           <div class="dashboard-stack">
-            <section class="dashboard-panel" aria-labelledby="link-trend-title">
-              <div class="dashboard-panel__header">
-                <div>
-                  <p class="dashboard-panel__eyebrow">Click trend</p>
-                  <h2 class="dashboard-panel__title" id="link-trend-title">Clicks over time</h2>
-                </div>
-              </div>
-              <p class="dashboard-panel__lead">
-                {{ period_total_clicks }} click{{ period_total_clicks|pluralize }} recorded across
-                {{ trend_series|length }} {{ date_range.granularity }} bucket{{ trend_series|length|pluralize }},
-                zero-filled for periods without clicks.
-              </p>
-              <div class="dashboard-chart" data-chart-container>
-                <div class="dashboard-chart__canvas-wrap">
-                  <canvas
-                    id="click-trend-chart"
-                    class="dashboard-chart__canvas"
-                    role="img"
-                    aria-label="Line chart of clicks per {{ date_range.granularity }} for /{{ link.short_code }} in the selected date range"
-                    aria-describedby="click-trend-summary"
-                  >
-                    Click trend chart. The summary and data table below contain the same information.
-                  </canvas>
-                </div>
-                <p class="dashboard-chart__fallback" data-chart-fallback hidden>
-                  The interactive chart could not be displayed. The summary and data table below
-                  contain the same information.
-                </p>
-                <p id="click-trend-summary" class="dashboard-chart__summary">{{ trend_summary }}</p>
-              </div>
-              {{ trend_chart|json_script:"click-trend-data" }}
-              <details class="dashboard-data">
-                <summary>View click trend data table</summary>
-                <div class="table-responsive">
-                  <table class="table dashboard-table align-middle mb-0">
-                    <caption class="visually-hidden">Clicks per {{ date_range.granularity }} for /{{ link.short_code }} in the selected date range</caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">Period</th>
-                        <th scope="col" class="text-end">Clicks</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {% for point in trend_series %}
-                        <tr>
-                          <th scope="row">{{ point.full_label }}</th>
-                          <td class="text-end">{{ point.count }}</td>
-                        </tr>
-                      {% endfor %}
-                    </tbody>
-                  </table>
-                </div>
-              </details>
-            </section>
+            {% include "dashboard/partials/_trend_panel.html" with trend_title_id="link-trend-title" %}
 
             <section class="dashboard-panel" aria-labelledby="recent-clicks-title">
               <div class="dashboard-panel__header">
