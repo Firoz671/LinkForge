@@ -19,6 +19,20 @@ def _env_bool(name: str, default: bool = False) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _env_positive_int(name: str, default: int) -> int:
+    """Parse a positive integer environment variable safely."""
+    value = os.getenv(name)
+    if value is None:
+        return default
+    try:
+        parsed = int(value.strip())
+    except ValueError as exc:
+        raise ImproperlyConfigured(f"{name} must be a positive integer.") from exc
+    if parsed <= 0:
+        raise ImproperlyConfigured(f"{name} must be a positive integer.")
+    return parsed
+
+
 SECRET_KEY = os.getenv("SECRET_KEY")
 if not SECRET_KEY:
     raise ImproperlyConfigured(
@@ -137,6 +151,22 @@ LOGIN_URL = "/accounts/login/"
 LOGIN_REDIRECT_URL = "/dashboard/"
 
 LOGOUT_REDIRECT_URL = "/"
+
+
+# Guest mode
+# Guest ownership lives in the server-side session and expires after this
+# sliding window. Management access ends at expiry; live short links remain.
+
+GUEST_SESSION_TTL_DAYS = _env_positive_int("GUEST_SESSION_TTL_DAYS", 30)
+
+
+# Cookie security
+# Defaults keep local HTTP development working. Production deployments should
+# set both environment variables to True when served over HTTPS.
+
+SESSION_COOKIE_SECURE = _env_bool("SESSION_COOKIE_SECURE", default=False)
+
+CSRF_COOKIE_SECURE = _env_bool("CSRF_COOKIE_SECURE", default=False)
 
 
 # Email
