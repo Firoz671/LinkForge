@@ -64,7 +64,19 @@ a:hover {
 }
 
 :focus-visible {
-  outline: 3px solid rgba(79, 70, 229, 0.45);
+  outline: 3px solid var(--lf-indigo-600);
+  outline-offset: 3px;
+}
+
+.btn:focus-visible,
+.btn-close:focus-visible,
+.form-check-input:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+.nav-link:focus-visible,
+.navbar-brand:focus-visible,
+.navbar-toggler:focus-visible {
+  outline: 3px solid var(--lf-indigo-600);
   outline-offset: 3px;
 }
 
@@ -202,7 +214,7 @@ svg {
 }
 
 .btn-danger:focus-visible {
-  outline-color: rgba(185, 28, 28, 0.45);
+  outline-color: #991b1b;
 }
 
 /* Header and navigation
@@ -293,7 +305,7 @@ svg {
 }
 
 .navbar-toggler:focus {
-  box-shadow: 0 0 0 0.22rem rgba(79, 70, 229, 0.18);
+  box-shadow: 0 0 0 0.22rem rgba(79, 70, 229, 0.28);
 }
 
 .navbar-auth {
@@ -568,7 +580,7 @@ svg {
   border-radius: 999px;
   background-color: var(--lf-indigo-50);
   color: var(--lf-indigo-700);
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.09em;
   line-height: 1.2;
@@ -587,7 +599,7 @@ svg {
   display: block;
   margin-bottom: 0.5rem;
   color: var(--lf-slate-500);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.1em;
   line-height: 1.3;
@@ -641,7 +653,7 @@ svg {
   border-radius: 999px;
   background-color: var(--lf-white);
   color: var(--lf-indigo-700);
-  font-size: 0.64rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.07em;
   line-height: 1.2;
@@ -734,7 +746,7 @@ svg {
 .floating-chip small {
   display: block;
   color: var(--lf-slate-500);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   line-height: 1.35;
 }
 
@@ -805,7 +817,7 @@ svg {
   gap: 0.6rem;
   margin: 0 0 0.9rem;
   color: var(--lf-indigo-600);
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.14em;
   line-height: 1.4;
@@ -1034,7 +1046,7 @@ svg {
 }
 
 .section-eyebrow--light {
-  color: #c7d2fe;
+  color: var(--lf-indigo-100);
 }
 
 .section-eyebrow--light::before {
@@ -1103,9 +1115,13 @@ svg {
 
 .cta-note {
   margin: 1rem 0 0;
-  color: rgba(255, 255, 255, 0.7);
-  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 0.86rem;
   font-weight: 500;
+}
+
+.cta-panel :focus-visible {
+  outline-color: var(--lf-white);
 }
 
 /* Footer
@@ -1129,7 +1145,7 @@ svg {
 .footer-heading {
   margin: 0.15rem 0 1rem;
   color: var(--lf-ink);
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.12em;
   line-height: 1.4;
@@ -1282,7 +1298,7 @@ svg {
 .auth-card__eyebrow {
   margin: 0 0 0.45rem;
   color: var(--lf-indigo-600);
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.13em;
   line-height: 1.4;
@@ -1366,24 +1382,33 @@ svg {
 }
 
 .auth-field .form-control::placeholder {
-  color: #94a3b8;
+  color: var(--lf-slate-500);
   font-weight: 500;
 }
 
 .auth-field .form-control:focus {
-  border-color: var(--lf-indigo-500);
+  border-color: var(--lf-indigo-600);
   background-color: var(--lf-white);
-  box-shadow: 0 0 0 0.22rem rgba(79, 70, 229, 0.14);
+  box-shadow: 0 0 0 0.22rem rgba(79, 70, 229, 0.28);
+}
+
+.auth-field .form-control:focus-visible {
+  outline: 3px solid var(--lf-indigo-600);
+  outline-offset: 2px;
 }
 
 .auth-field .form-control.is-invalid {
-  border-color: #dc3545;
+  border-color: #b42318;
   background-image: none;
 }
 
 .auth-field .form-control.is-invalid:focus {
-  border-color: #dc3545;
-  box-shadow: 0 0 0 0.22rem rgba(220, 53, 69, 0.15);
+  border-color: #b42318;
+  box-shadow: 0 0 0 0.22rem rgba(180, 35, 24, 0.28);
+}
+
+.auth-field .form-control.is-invalid:focus-visible {
+  outline-color: #b42318;
 }
 
 .auth-field .invalid-feedback {
@@ -1552,7 +1577,7 @@ svg {
 
 .account-detail dt {
   color: var(--lf-slate-500);
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.09em;
   line-height: 1.4;
@@ -1575,7 +1600,7 @@ svg {
   border-radius: 999px;
   background-color: #ecfdf3;
   color: #166534;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 700;
   line-height: 1.3;
 }
@@ -1766,7 +1791,7 @@ svg {
 .links-eyebrow {
   margin: 0 0 0.45rem;
   color: var(--lf-indigo-600);
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.13em;
   line-height: 1.4;
@@ -1806,7 +1831,7 @@ svg {
   padding-top: 0.8rem;
   border-top: 1px solid #fecaca;
   color: var(--lf-slate-600);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 700;
 }
 
@@ -1893,8 +1918,8 @@ svg {
 .link-card__label {
   display: block;
   margin-bottom: 0.35rem;
-  color: var(--lf-slate-500);
-  font-size: 0.7rem;
+  color: var(--lf-slate-600);
+  font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.1em;
   line-height: 1.4;
@@ -1937,8 +1962,8 @@ svg {
   margin-top: 1rem;
   padding-top: 0.85rem;
   border-top: 1px solid var(--lf-border);
-  color: var(--lf-slate-500);
-  font-size: 0.78rem;
+  color: var(--lf-slate-600);
+  font-size: 0.8rem;
   font-weight: 600;
 }
 
@@ -1968,7 +1993,7 @@ svg {
   color: var(--lf-indigo-700);
   cursor: pointer;
   font-family: inherit;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 700;
   line-height: 1.4;
   transition:
@@ -2199,7 +2224,7 @@ svg {
 .dashboard-metric__label {
   margin: 0 0 0.15rem;
   color: var(--lf-slate-500);
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   line-height: 1.45;
@@ -2244,7 +2269,7 @@ svg {
 .dashboard-panel__eyebrow {
   margin: 0 0 0.2rem;
   color: var(--lf-indigo-600);
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.12em;
   line-height: 1.4;
@@ -2302,7 +2327,7 @@ svg {
   background-color: var(--lf-indigo-50);
   color: var(--lf-indigo-700);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.02em;
 }
@@ -2330,7 +2355,7 @@ svg {
 
 .dashboard-recent-item__meta dt {
   color: var(--lf-slate-500);
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -2372,7 +2397,7 @@ svg {
 .dashboard-link-summary__item dt {
   margin-bottom: 0.3rem;
   color: var(--lf-slate-500);
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   line-height: 1.4;
@@ -2504,7 +2529,7 @@ svg {
 
 .dashboard-custom-range__field label {
   color: var(--lf-slate-600);
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   line-height: 1.4;
@@ -2520,8 +2545,13 @@ svg {
 }
 
 .dashboard-custom-range .form-control:focus {
-  border-color: var(--lf-indigo-500);
-  box-shadow: 0 0 0 0.2rem rgba(99, 102, 241, 0.18);
+  border-color: var(--lf-indigo-600);
+  box-shadow: 0 0 0 0.2rem rgba(79, 70, 229, 0.28);
+}
+
+.dashboard-custom-range .form-control:focus-visible {
+  outline: 3px solid var(--lf-indigo-600);
+  outline-offset: 2px;
 }
 
 .dashboard-custom-range .btn {
@@ -2584,7 +2614,7 @@ svg {
 .dashboard-table thead th {
   border-bottom-color: var(--lf-border);
   color: var(--lf-slate-500);
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
