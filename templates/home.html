@@ -14,34 +14,65 @@
           <div class="hero-copy">
             <p class="hero-badge">
               <span class="hero-badge__dot" aria-hidden="true"></span>
-              A calmer way to share links
+              No account needed to start
             </p>
             <h1 class="hero-title" id="hero-title">
               Short links.<br>
               <span class="text-gradient">Stronger reach.</span>
             </h1>
             <p class="hero-lead">
-              LinkForge turns long, messy URLs into clean, memorable links — so every share is
-              easier to trust, track, and grow.
+              LinkForge turns long, messy URLs into clean, memorable links — no registration
+              required. Paste a URL, copy your short link, and manage it from your library.
             </p>
+            <div class="hero-shortener" id="shorten">
+              <form method="post" action="{% url 'home' %}" class="home-shortener" novalidate>
+                {% csrf_token %}
+                {% include "partials/_form_errors.html" %}
+                <div class="home-shortener__row">
+                  <div class="auth-field home-shortener__field">
+                    <label class="form-label" for="{{ form.destination_url.id_for_label }}">{{ form.destination_url.label }}</label>
+                    {{ form.destination_url }}
+                    {% if form.destination_url.help_text %}
+                      <div id="{{ form.destination_url.id_for_label }}_helptext" class="auth-help">{{ form.destination_url.help_text }}</div>
+                    {% endif %}
+                    {% if form.destination_url.errors %}
+                      <div id="{{ form.destination_url.id_for_label }}_error" class="invalid-feedback d-block">
+                        {% for error in form.destination_url.errors %}
+                          <p class="mb-0">{{ error }}</p>
+                        {% endfor %}
+                      </div>
+                    {% endif %}
+                  </div>
+                  <button
+                    type="submit"
+                    class="btn btn-brand btn-lg home-shortener__submit"
+                    data-pending-label="Creating short link..."
+                  >
+                    <span data-submit-label>Shorten URL</span>
+                    <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+                  </button>
+                </div>
+              </form>
+              <p class="hero-shortener__hint">
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-shield"></use></svg>
+                <span>
+                  {% if user.is_authenticated %}
+                    New links are saved to your account library.
+                  {% else %}
+                    No account needed. Guest links stay manageable in this browser for 30 days.
+                  {% endif %}
+                </span>
+              </p>
+            </div>
             <div class="hero-actions">
-              {% if user.is_authenticated %}
-                <a class="btn btn-brand btn-lg" href="{% url 'shortener:create' %}">
-                  Shorten a URL
-                  <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
-                </a>
-                <a class="btn btn-ghost btn-lg" href="{% url 'shortener:list' %}">
-                  View your links
-                  <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-link"></use></svg>
-                </a>
-              {% else %}
-                <a class="btn btn-brand btn-lg" href="{% url 'accounts:register' %}">
-                  Create your free account
-                  <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
-                </a>
-                <a class="btn btn-ghost btn-lg" href="{% url 'accounts:login' %}">
-                  Login
-                  <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-log-in"></use></svg>
+              <a class="btn btn-ghost btn-lg" href="{% url 'shortener:list' %}">
+                {% if user.is_authenticated %}View your links{% else %}View guest links{% endif %}
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-link"></use></svg>
+              </a>
+              {% if not user.is_authenticated %}
+                <a class="btn btn-ghost btn-lg" href="{% url 'accounts:register' %}">
+                  Create a free account
+                  <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-user-plus"></use></svg>
                 </a>
               {% endif %}
             </div>
@@ -50,7 +81,7 @@
               {% if user.is_authenticated %}
                 You're signed in as <strong>{{ user.username }}</strong>. Your link library is ready.
               {% else %}
-                Free to join. Start shortening links in moments.
+                Free to try. Create an account only when you want to keep links permanently.
               {% endif %}
             </p>
           </div>
@@ -255,8 +286,8 @@
             </div>
             <h3 class="step-card__title">Share and count clicks</h3>
             <p class="step-card__text">
-              Send it anywhere and follow click trends in your dashboard each time someone follows
-              it.
+              Send it anywhere and watch click totals in your library. Create an account whenever
+              you want full dashboard trends.
             </p>
           </article>
         </div>
@@ -293,13 +324,18 @@
             <p class="section-eyebrow section-eyebrow--light">Link shortening is live</p>
             <h2 class="cta-title" id="cta-title">Ready to shorten your first link?</h2>
             <p class="cta-lead">
-              Create your free LinkForge account to turn long URLs into clean short links, keep
-              them organized, count every click, and track trends in your dashboard.
+              Paste a URL above to create a short link instantly — no account needed. Create a
+              free LinkForge account whenever you want to claim your guest links, keep them
+              permanently, and unlock the full analytics dashboard.
             </p>
             <div class="cta-actions">
-              <a class="btn btn-light-cta btn-lg" href="{% url 'accounts:register' %}">
-                Create your free account
+              <a class="btn btn-light-cta btn-lg" href="#shorten">
+                Shorten a URL
                 <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+              </a>
+              <a class="btn btn-outline-light-cta btn-lg" href="{% url 'accounts:register' %}">
+                Create your free account
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-user-plus"></use></svg>
               </a>
               <a class="btn btn-outline-light-cta btn-lg" href="{% url 'accounts:login' %}">
                 Login
@@ -340,6 +376,8 @@
             <li><a href="{% url 'shortener:list' %}">Your links</a></li>
             <li><a href="{% url 'dashboard:overview' %}">Dashboard</a></li>
           {% else %}
+            <li><a href="#shorten">Shorten a URL</a></li>
+            <li><a href="{% url 'shortener:list' %}">Your links</a></li>
             <li><a href="{% url 'accounts:register' %}">Create an account</a></li>
             <li><a href="{% url 'accounts:login' %}">Login</a></li>
           {% endif %}

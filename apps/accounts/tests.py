@@ -1080,19 +1080,22 @@ def test_profile_redirect_flow_does_not_allow_external_redirect(client):
     assert "evil.example" not in profile.content.decode()
 
 
-def test_anonymous_landing_page_offers_working_auth_ctas(client):
+def test_anonymous_landing_page_offers_guest_form_and_optional_auth_ctas(client):
     response = client.get(reverse("home"))
     content = response.content.decode()
 
     assert response.status_code == 200
     assert content.count('href="/accounts/register/"') >= 3
     assert content.count('href="/accounts/login/"') >= 3
+    assert "No account needed to start" in content
     assert "Create your free account" in content
     assert "Ready to shorten your first link?" in content
     assert "Link shortening is live" in content
     assert "Link shortening, click counts, and the analytics dashboard are live." in content
     assert "Link shortening is not live just yet." not in content
-    assert 'href="/links/"' not in content
+    assert 'action="/"' in content
+    assert 'name="destination_url"' in content
+    assert 'href="/links/"' in content
     assert 'href="/links/new/"' not in content
     assert 'href="/dashboard/"' not in content
 
@@ -1107,7 +1110,7 @@ def test_authenticated_landing_page_offers_account_ctas(client):
     assert "Welcome back, alice" in content
     assert "Ready to forge your next link?" in content
     assert "Your link library is ready." in content
-    assert content.count('href="/links/new/"') >= 3
+    assert content.count('href="/links/new/"') >= 2
     assert content.count('href="/links/"') >= 3
     assert content.count('href="/dashboard/"') >= 3
     assert "Open dashboard" in content

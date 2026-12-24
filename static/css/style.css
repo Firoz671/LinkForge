@@ -562,6 +562,63 @@ svg {
   color: var(--lf-indigo-600);
 }
 
+.hero-shortener {
+  max-width: 35rem;
+  margin-bottom: 1.2rem;
+  padding: 1rem;
+  border: 1px solid rgba(199, 210, 254, 0.95);
+  border-radius: var(--lf-radius-md);
+  background-color: rgba(255, 255, 255, 0.96);
+  text-align: left;
+  box-shadow:
+    10px 10px 0 -2px rgba(224, 231, 255, 0.9),
+    0 28px 60px -34px rgba(49, 46, 129, 0.35);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.home-shortener__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+}
+
+.home-shortener__field {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.home-shortener__submit {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 3.1rem;
+  white-space: nowrap;
+}
+
+.home-shortener .auth-alert {
+  margin-bottom: 0.85rem;
+}
+
+.hero-shortener__hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin: 0.8rem 0 0;
+  color: var(--lf-slate-600);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.hero-shortener__hint .icon {
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+  color: var(--lf-indigo-600);
+}
+
 .hero-visual {
   position: relative;
   max-width: 33rem;
@@ -2880,6 +2937,11 @@ svg {
     justify-content: center;
   }
 
+  .hero-shortener {
+    margin-right: auto;
+    margin-left: auto;
+  }
+
   .hero-visual {
     margin: 0.5rem auto 0;
   }
@@ -2902,6 +2964,15 @@ svg {
 @media (max-width: 575.98px) {
   .floating-chip {
     display: none;
+  }
+
+  .home-shortener__row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .home-shortener__submit {
+    width: 100%;
   }
 
   .hero-visual {

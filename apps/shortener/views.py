@@ -11,7 +11,7 @@ from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.views.decorators.http import require_safe
-from django.views.generic import CreateView, DeleteView, ListView, UpdateView
+from django.views.generic import CreateView, DeleteView, FormView, ListView, UpdateView
 
 from apps.accounts.guest import refresh_guest_session
 
@@ -61,11 +61,8 @@ class LinkListView(LinkOwnerRequiredMixin, ListView):
         return self.get_owner_queryset()
 
 
-class LinkCreateView(CreateView):
-    """Create a short link owned by the signed-in user or current guest."""
-
-    model = ShortURL
-    template_name = "shortener/link_form.html"
+class LinkCreationMixin:
+    """Share validated link creation behavior across creation entry points."""
 
     def get_form_class(self):
         if self.request.user.is_authenticated:
@@ -98,6 +95,20 @@ class LinkCreateView(CreateView):
         )
         messages.success(self.request, f"Short link created: {short_url}")
         return redirect("shortener:list")
+
+
+class HomeView(LinkCreationMixin, FormView):
+    """Show the guest-first homepage and create short links inline."""
+
+    template_name = "home.html"
+    http_method_names = ["get", "post", "head", "options"]
+
+
+class LinkCreateView(LinkCreationMixin, CreateView):
+    """Create a short link owned by the signed-in user or current guest."""
+
+    model = ShortURL
+    template_name = "shortener/link_form.html"
 
 
 class LinkUpdateView(LinkOwnerRequiredMixin, UpdateView):

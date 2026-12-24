@@ -20,20 +20,24 @@ def test_landing_page_renders_with_base_template(client):
     assert "base.html" in template_names
 
 
-def test_landing_page_contains_brand_and_live_shortener_cta(client):
+def test_landing_page_renders_guest_first_shortener_form(client):
     response = client.get(reverse("home"))
     content = response.content.decode()
 
     assert "LinkForge" in content
     assert "Short links." in content
     assert "How it works" in content
+    assert "No account needed to start" in content
     assert "Link shortening is live" in content
     assert "Link shortening, click counts, and the analytics dashboard are live." in content
     assert "Dashboard &amp; click analytics" in content
     assert "coming soon" not in content
     assert "on the roadmap" not in content
     assert "Link shortening is not live just yet." not in content
-    assert 'href="/links/"' not in content
+    assert 'action="/"' in content
+    assert 'name="destination_url"' in content
+    assert "Create a free account" in content
+    assert 'href="/links/"' in content
     assert 'href="/links/new/"' not in content
     assert 'href="/dashboard/"' not in content
     assert "bootstrap@5.3.9" in content
@@ -54,8 +58,9 @@ def test_authenticated_landing_page_promotes_shortener_tools(client, django_user
     assert "View your links" in content
     assert "Your link library is ready." in content
     assert "Ready to forge your next link?" in content
-    assert content.count('href="/links/new/"') >= 3
-    assert content.count('href="/links/"') >= 4
+    assert 'action="/"' in content
+    assert content.count('href="/links/new/"') >= 2
+    assert content.count('href="/links/"') >= 3
     assert content.count('href="/dashboard/"') >= 3
     assert "Open dashboard" in content
     assert "follow click trends in" in content
