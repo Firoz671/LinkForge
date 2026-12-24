@@ -237,6 +237,52 @@ def _share_percent(value, total):
     return round(value * 100 / total, 1)
 
 
+def build_trend_chart(series):
+    """Build the Chart.js payload for a zero-filled trend series."""
+    return {
+        "labels": [point["label"] for point in series],
+        "values": [point["count"] for point in series],
+    }
+
+
+def build_distribution_chart(distribution):
+    """Build the Chart.js payload for the link distribution buckets."""
+    return {
+        "labels": [item["label"] for item in distribution],
+        "values": [item["clicks"] for item in distribution],
+    }
+
+
+def get_trend_summary(trend_series, period_total_clicks, granularity):
+    """Return an accessible text summary of the click trend."""
+    if not period_total_clicks or not trend_series:
+        return ""
+    peak = max(trend_series, key=lambda point: point["count"])
+    bucket_count = len(trend_series)
+    bucket_word = "month" if granularity == "month" else "day"
+    bucket_label = f"{bucket_count} {bucket_word}{'' if bucket_count == 1 else 's'}"
+    click_label = f"{period_total_clicks} click{'' if period_total_clicks == 1 else 's'}"
+    peak_clicks = f"{peak['count']} click{'' if peak['count'] == 1 else 's'}"
+    preposition = "in" if granularity == "month" else "on"
+    return (
+        f"{click_label} across {bucket_label}, peaking at {peak_clicks} "
+        f"{preposition} {peak['full_label']}."
+    )
+
+
+def get_distribution_summary(distribution, period_total_clicks):
+    """Return an accessible text summary of the click distribution."""
+    if not distribution or not period_total_clicks:
+        return ""
+    parts = []
+    for item in distribution:
+        click_word = "click" if item["clicks"] == 1 else "clicks"
+        parts.append(
+            f"{item['label']}: {item['clicks']} {click_word} ({item['share_percent']:.1f}%)"
+        )
+    return "Click distribution: " + "; ".join(parts) + "."
+
+
 def get_dashboard_overview(user):
     """Return lifetime link totals and the most recent links for ``user``."""
     links = ShortURL.objects.filter(owner=user)

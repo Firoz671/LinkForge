@@ -1,16 +1,21 @@
 """Automated tests for the LinkForge dashboard and analytics."""
 
+import json
 import re
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.contrib.staticfiles import finders
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.dashboard.analytics import (
     DateRange,
     get_click_trend,
+    get_distribution_summary,
+    get_trend_summary,
     resolve_date_range,
 )
 from apps.shortener.models import Click, ShortURL
@@ -102,6 +107,16 @@ def metric_value(content, label):
     match = re.search(pattern, content)
     assert match is not None, f"Missing dashboard metric {label!r}"
     return match.group(1).strip()
+
+
+def extract_json_script(content, element_id):
+    pattern = (
+        rf'<script id="{re.escape(element_id)}" type="application/json">'
+        r"(.*?)</script>"
+    )
+    match = re.search(pattern, content, re.DOTALL)
+    assert match is not None, f"Missing JSON script {element_id!r}"
+    return json.loads(match.group(1))
 
 
 # Personal dashboard overview
@@ -1077,3 +1092,238 @@ def test_analytics_overview_rejects_unsafe_methods(client, monkeypatch, method):
     response = getattr(client, method)(reverse("dashboard:analytics"))
 
     assert response.status_code == 405
+
+
+# Chart.js visualizations and accessible fallbacks
+
+CHARTJS_URL = "https://cdn.jsdelivr.net/npm/chart.js@4.6.4/dist/chart.umd.min.js"
+CHARTJS_SRI = "sha384-QNblkbyxBIEDBeWMlGbRmPym07awAt0w3j/IL6gBfgQ85NJYarUUYonyyUpT8zPS"
+
+
+def test_analytics_overview_loads_pinned_chartjs_only_on_analytics_pages(client, monkeypatch):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(alice, code="CHART01")
+    add_click_at(link, local_dt(2026, 12, 23, 10))
+
+    analytics_response = client.get(analytics_url({"range": "7d"}))
+    analytics_content = analytics_response.content.decode()
+    chart_tag = re.search(
+        r'<script\b[^>]*src="https://cdn\.jsdelivr\.net/npm/chart\.js@4\.6\.4/'
+        r'dist/chart\.umd\.min\.js"[^>]*>',
+        analytics_content,
+    )
+    dashboard_script_tag = re.search(
+        r'<script\b[^>]*src="/static/js/dashboard\.js"[^>]*>',
+        analytics_content,
+    )
+
+    assert analytics_response.status_code == 200
+    assert chart_tag is not None
+    assert dashboard_script_tag is not None
+    assert f'src="{CHARTJS_URL}"' in chart_tag.group(0)
+    assert f'integrity="{CHARTJS_SRI}"' in chart_tag.group(0)
+    assert 'crossorigin="anonymous"' in chart_tag.group(0)
+    assert "defer" in chart_tag.group(0)
+    assert "defer" in dashboard_script_tag.group(0)
+    assert analytics_content.index("chart.umd.min.js") < analytics_content.index(
+        "/static/js/dashboard.js"
+    )
+
+    for url in (
+        reverse("home"),
+        reverse("dashboard:overview"),
+        reverse("shortener:list"),
+        reverse("accounts:profile"),
+    ):
+        content = client.get(url).content.decode()
+        assert "chart.umd.min.js" not in content
+        assert "/static/js/dashboard.js" not in content
+
+
+def test_analytics_overview_renders_chart_payloads_summaries_and_fallbacks(client, monkeypatch):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(alice, code="CHART02")
+    add_click_at(link, local_dt(2026, 12, 19, 10))
+    add_click_at(link, local_dt(2026, 12, 19, 11))
+    add_click_at(link, local_dt(2026, 12, 24, 10))
+
+    response = client.get(analytics_url({"range": "7d"}))
+    content = response.content.decode()
+    trend_payload = extract_json_script(content, "click-trend-data")
+    distribution_payload = extract_json_script(content, "click-distribution-data")
+
+    assert response.status_code == 200
+    assert response.context["trend_chart"] == {
+        "labels": [
+            "Dec 18",
+            "Dec 19",
+            "Dec 20",
+            "Dec 21",
+            "Dec 22",
+            "Dec 23",
+            "Dec 24",
+        ],
+        "values": [0, 2, 0, 0, 0, 0, 1],
+    }
+    assert response.context["distribution_chart"] == {
+        "labels": ["/CHART02"],
+        "values": [3],
+    }
+    assert trend_payload == response.context["trend_chart"]
+    assert distribution_payload == response.context["distribution_chart"]
+    assert response.context["trend_summary"] == (
+        "3 clicks across 7 days, peaking at 2 clicks on Dec 19, 2026."
+    )
+    assert response.context["distribution_summary"] == (
+        "Click distribution: /CHART02: 3 clicks (100.0%)."
+    )
+    assert 'id="click-trend-chart"' in content
+    assert 'id="click-distribution-chart"' in content
+    assert content.count('role="img"') == 2
+    assert 'aria-describedby="click-trend-summary"' in content
+    assert 'aria-describedby="click-distribution-summary"' in content
+    assert 'id="click-trend-summary"' in content
+    assert 'id="click-distribution-summary"' in content
+    assert "3 clicks across 7 days, peaking at 2 clicks on Dec 19, 2026." in content
+    assert "Click distribution: /CHART02: 3 clicks (100.0%)." in content
+    assert "data-chart-fallback hidden" in content
+    assert "The interactive chart could not be displayed." in content
+    assert "View click trend data table" in content
+    assert "Dec 19, 2026" in content
+    assert content.count('type="application/json"') == 2
+
+
+def test_analytics_overview_renders_monthly_chart_payloads(client, monkeypatch):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(alice, code="CHART03")
+    add_click_at(link, local_dt(2026, 9, 25, 10))
+    add_click_at(link, local_dt(2026, 12, 24, 9))
+
+    response = client.get(analytics_url({"range": "all"}))
+    content = response.content.decode()
+
+    assert response.status_code == 200
+    assert response.context["trend_chart"] == {
+        "labels": ["Sep 2026", "Oct 2026", "Nov 2026", "Dec 2026"],
+        "values": [1, 0, 0, 1],
+    }
+    assert extract_json_script(content, "click-trend-data") == {
+        "labels": ["Sep 2026", "Oct 2026", "Nov 2026", "Dec 2026"],
+        "values": [1, 0, 0, 1],
+    }
+    assert response.context["trend_summary"] == (
+        "2 clicks across 4 months, peaking at 1 click in September 2026."
+    )
+
+
+def test_analytics_overview_empty_state_omits_charts_and_payloads(client, monkeypatch):
+    freeze_today(monkeypatch)
+    login_user(client)
+
+    response = client.get(reverse("dashboard:analytics"))
+    content = response.content.decode()
+
+    assert response.status_code == 200
+    assert response.context["trend_summary"] == ""
+    assert response.context["distribution_summary"] == ""
+    assert "click-trend-chart" not in content
+    assert "click-distribution-chart" not in content
+    assert "click-trend-data" not in content
+    assert "click-distribution-data" not in content
+    assert "data-chart-container" not in content
+    assert 'type="application/json"' not in content
+    assert "The interactive chart could not be displayed." not in content
+
+
+def test_analytics_overview_empty_period_omits_charts(client, monkeypatch):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(alice, code="CHART04")
+    add_click_at(link, local_dt(2025, 1, 5, 10))
+
+    response = client.get(analytics_url({"range": "30d"}))
+    content = response.content.decode()
+
+    assert response.status_code == 200
+    assert response.context["period_total_clicks"] == 0
+    assert "click-trend-chart" not in content
+    assert "click-distribution-chart" not in content
+    assert "click-trend-data" not in content
+    assert "No clicks in this range." in content
+
+
+def test_analytics_overview_chart_payloads_are_escaped_by_json_script(client, monkeypatch):
+    freeze_today(monkeypatch)
+    alice = login_user(client)
+    link = create_link(alice, code="<b>1234")
+    add_click_at(link, local_dt(2026, 12, 23, 10))
+
+    response = client.get(analytics_url({"range": "7d"}))
+    content = response.content.decode()
+    distribution_payload = extract_json_script(content, "click-distribution-data")
+
+    assert response.status_code == 200
+    assert "<b>1234" not in content
+    assert "&lt;b&gt;1234" in content
+    assert "\\u003Cb\\u003E1234" in content
+    assert distribution_payload == {"labels": ["/<b>1234"], "values": [1]}
+
+
+def test_dashboard_js_is_discoverable_and_defensive():
+    script_path = finders.find("js/dashboard.js")
+
+    assert script_path is not None
+    source = Path(script_path).read_text(encoding="utf-8")
+
+    assert "JSON.parse(element.textContent)" in source
+    assert "window.Chart" in source
+    assert "prefers-reduced-motion" in source
+    assert "reducedMotion ? false" in source
+    assert "data-chart-fallback" in source
+    assert "fallback.hidden = false" in source
+    assert "canvas.hidden = true" in source
+    assert "maintainAspectRatio: false" in source
+    assert 'querySelectorAll(".dashboard-chart__canvas")' in source
+    assert "catch {" in source
+    assert "innerHTML" not in source
+
+
+def test_trend_summary_handles_single_bucket_and_pluralization():
+    series = [
+        {
+            "date": "2026-12-20",
+            "label": "Dec 20",
+            "full_label": "Dec 20, 2026",
+            "count": 1,
+        }
+    ]
+
+    summary = get_trend_summary(series, 1, "day")
+
+    assert summary == "1 click across 1 day, peaking at 1 click on Dec 20, 2026."
+
+
+def test_distribution_summary_handles_single_click_and_other_bucket():
+    distribution = [
+        {
+            "label": "/ALPHA01",
+            "clicks": 1,
+            "share_percent": 50.0,
+            "is_other": False,
+        },
+        {
+            "label": "Other links",
+            "clicks": 1,
+            "share_percent": 50.0,
+            "is_other": True,
+        },
+    ]
+
+    summary = get_distribution_summary(distribution, 2)
+
+    assert summary == (
+        "Click distribution: /ALPHA01: 1 click (50.0%); Other links: 1 click (50.0%)."
+    )

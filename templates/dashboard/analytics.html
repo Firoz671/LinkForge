@@ -159,6 +159,25 @@
                 {{ trend_series|length }} {{ date_range.granularity }} bucket{{ trend_series|length|pluralize }},
                 zero-filled for periods without clicks.
               </p>
+              <div class="dashboard-chart" data-chart-container>
+                <div class="dashboard-chart__canvas-wrap">
+                  <canvas
+                    id="click-trend-chart"
+                    class="dashboard-chart__canvas"
+                    role="img"
+                    aria-label="Line chart of clicks per {{ date_range.granularity }} for the selected date range"
+                    aria-describedby="click-trend-summary"
+                  >
+                    Click trend chart. The summary and data table below contain the same information.
+                  </canvas>
+                </div>
+                <p class="dashboard-chart__fallback" data-chart-fallback hidden>
+                  The interactive chart could not be displayed. The summary and data table below
+                  contain the same information.
+                </p>
+                <p id="click-trend-summary" class="dashboard-chart__summary">{{ trend_summary }}</p>
+              </div>
+              {{ trend_chart|json_script:"click-trend-data" }}
               <details class="dashboard-data">
                 <summary>View click trend data table</summary>
                 <div class="table-responsive">
@@ -194,6 +213,26 @@
                 Your five clicked links in this range, with any remaining clicked links grouped as
                 Other. Links with no clicks in this range are not shown.
               </p>
+              <div class="dashboard-chart dashboard-chart--distribution" data-chart-container>
+                <div class="dashboard-chart__canvas-wrap dashboard-chart__canvas-wrap--doughnut">
+                  <canvas
+                    id="click-distribution-chart"
+                    class="dashboard-chart__canvas"
+                    role="img"
+                    aria-label="Doughnut chart showing click distribution across your top links and other links for the selected date range"
+                    aria-describedby="click-distribution-summary"
+                  >
+                    Click distribution chart. The summary and data table below contain the same
+                    information.
+                  </canvas>
+                </div>
+                <p class="dashboard-chart__fallback" data-chart-fallback hidden>
+                  The interactive chart could not be displayed. The summary and data table below
+                  contain the same information.
+                </p>
+                <p id="click-distribution-summary" class="dashboard-chart__summary">{{ distribution_summary }}</p>
+              </div>
+              {{ distribution_chart|json_script:"click-distribution-data" }}
               <div class="table-responsive dashboard-data-block">
                 <table class="table dashboard-table align-middle mb-0">
                   <caption class="visually-hidden">Click distribution across links in the selected date range</caption>
@@ -308,4 +347,8 @@
     </div>
   </section>
 </main>
+{% endblock %}
+
+{% block extra_js %}
+  {% include "dashboard/partials/_chart_scripts.html" %}
 {% endblock %}

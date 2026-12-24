@@ -2515,6 +2515,50 @@ svg {
   color: var(--lf-slate-600);
 }
 
+.dashboard-chart {
+  margin-top: 1.1rem;
+}
+
+.dashboard-chart__canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 280px;
+}
+
+.dashboard-chart__canvas-wrap--doughnut {
+  max-width: 21rem;
+  height: 290px;
+  margin: 0 auto;
+}
+
+.dashboard-chart__canvas {
+  display: block;
+  max-width: 100%;
+}
+
+.dashboard-chart__summary {
+  margin: 0.9rem 0 0;
+  color: var(--lf-slate-600);
+  font-size: 0.84rem;
+  line-height: 1.6;
+}
+
+.dashboard-chart__fallback {
+  margin: 0.9rem 0 0;
+  padding: 0.7rem 0.85rem;
+  border: 1px dashed #c7d2fe;
+  border-radius: var(--lf-radius-sm);
+  background-color: var(--lf-indigo-50);
+  color: var(--lf-indigo-800);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.dashboard-chart [hidden] {
+  display: none !important;
+}
+
 @media (max-width: 767.98px) {
   .dashboard-header {
     align-items: flex-start;
@@ -2569,6 +2613,14 @@ svg {
 
   .dashboard-custom-range .btn {
     width: 100%;
+  }
+
+  .dashboard-chart__canvas-wrap {
+    height: 240px;
+  }
+
+  .dashboard-chart__canvas-wrap--doughnut {
+    height: 250px;
   }
 }
 
