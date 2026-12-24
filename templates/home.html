@@ -6,62 +6,6 @@
 {% block body_class %}home-page{% endblock %}
 
 {% block content %}
-<svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true" focusable="false">
-  <symbol id="icon-link" viewBox="0 0 24 24">
-    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
-    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
-  </symbol>
-  <symbol id="icon-chart" viewBox="0 0 24 24">
-    <path d="M3 3v18h18"/>
-    <path d="M7 16v-4"/>
-    <path d="M12 16V8"/>
-    <path d="M17 16v-6"/>
-  </symbol>
-  <symbol id="icon-bolt" viewBox="0 0 24 24">
-    <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/>
-  </symbol>
-  <symbol id="icon-shield" viewBox="0 0 24 24">
-    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/>
-    <path d="m9 12 2 2 4-4"/>
-  </symbol>
-  <symbol id="icon-arrow-down" viewBox="0 0 24 24">
-    <path d="M12 5v14"/>
-    <path d="m19 12-7 7-7-7"/>
-  </symbol>
-  <symbol id="icon-check-circle" viewBox="0 0 24 24">
-    <circle cx="12" cy="12" r="10"/>
-    <path d="m9 12 2 2 4-4"/>
-  </symbol>
-</svg>
-
-<header class="site-header" id="top">
-  <nav class="navbar navbar-expand-lg" aria-label="Primary navigation">
-    <div class="container">
-      <a class="navbar-brand brand" href="{% url 'home' %}" aria-label="LinkForge home">
-        <img class="brand-mark" src="{% static 'images/logo-mark.svg' %}" alt="" width="38" height="38">
-        <span class="brand-name">Link<span class="brand-name__accent">Forge</span></span>
-      </a>
-      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#primaryNav" aria-controls="primaryNav" aria-expanded="false" aria-label="Toggle navigation">
-        <span class="navbar-toggler-icon"></span>
-      </button>
-      <div class="collapse navbar-collapse" id="primaryNav">
-        <ul class="navbar-nav mx-auto mb-2 mb-lg-0">
-          <li class="nav-item">
-            <a class="nav-link" href="#features">Features</a>
-          </li>
-          <li class="nav-item">
-            <a class="nav-link" href="#how-it-works">How it works</a>
-          </li>
-        </ul>
-        <span class="launch-pill">
-          <span class="launch-pill__dot" aria-hidden="true"></span>
-          Launching soon
-        </span>
-      </div>
-    </div>
-  </nav>
-</header>
-
 <main id="main-content">
   <section class="hero" aria-labelledby="hero-title">
     <div class="container">
@@ -81,18 +25,33 @@
               easier to trust, track, and grow.
             </p>
             <div class="hero-actions">
-              <button class="btn btn-brand btn-lg" type="button" disabled>
-                Shorten your first link
-                <span class="cta-badge">Soon</span>
-              </button>
-              <a class="btn btn-ghost btn-lg" href="#how-it-works">
-                See how it works
-                <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-down"></use></svg>
-              </a>
+              {% if user.is_authenticated %}
+                <a class="btn btn-brand btn-lg" href="{% url 'accounts:profile' %}">
+                  View your account
+                  <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+                </a>
+                <a class="btn btn-ghost btn-lg" href="#how-it-works">
+                  See how it works
+                  <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-down"></use></svg>
+                </a>
+              {% else %}
+                <a class="btn btn-brand btn-lg" href="{% url 'accounts:register' %}">
+                  Create your free account
+                  <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+                </a>
+                <a class="btn btn-ghost btn-lg" href="{% url 'accounts:login' %}">
+                  Login
+                  <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-log-in"></use></svg>
+                </a>
+              {% endif %}
             </div>
             <p class="hero-note">
               <svg class="icon icon--xs" aria-hidden="true"><use href="#icon-check-circle"></use></svg>
-              Link creation and accounts are coming soon.
+              {% if user.is_authenticated %}
+                You're signed in as <strong>{{ user.username }}</strong>. Link creation is launching soon.
+              {% else %}
+                Free to join. Link creation is launching soon.
+              {% endif %}
             </p>
           </div>
         </div>
@@ -307,16 +266,37 @@
     <div class="container">
       <div class="cta-panel">
         <div class="cta-panel__content">
-          <p class="section-eyebrow section-eyebrow--light">Launching soon</p>
-          <h2 class="cta-title" id="cta-title">Shorter links are on the horizon.</h2>
-          <p class="cta-lead">
-            LinkForge is in active development. Link creation, personal dashboards, and click
-            analytics are on the way.
-          </p>
-          <button class="btn btn-light-cta btn-lg" type="button" disabled>
-            Shorten your first link
-            <span class="cta-badge cta-badge--indigo">Coming soon</span>
-          </button>
+          {% if user.is_authenticated %}
+            <p class="section-eyebrow section-eyebrow--light">Welcome back, {{ user.username }}</p>
+            <h2 class="cta-title" id="cta-title">Your LinkForge account is ready.</h2>
+            <p class="cta-lead">
+              Link creation and click analytics are on the way. Your account is set up and waiting
+              for the next release.
+            </p>
+            <div class="cta-actions">
+              <a class="btn btn-light-cta btn-lg" href="{% url 'accounts:profile' %}">
+                View your account
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+              </a>
+            </div>
+          {% else %}
+            <p class="section-eyebrow section-eyebrow--light">Accounts are now open</p>
+            <h2 class="cta-title" id="cta-title">Shorter links are on the horizon.</h2>
+            <p class="cta-lead">
+              Create your free LinkForge account today and be ready to forge, share, and measure
+              links the moment link creation launches.
+            </p>
+            <div class="cta-actions">
+              <a class="btn btn-light-cta btn-lg" href="{% url 'accounts:register' %}">
+                Create your free account
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+              </a>
+              <a class="btn btn-outline-light-cta btn-lg" href="{% url 'accounts:login' %}">
+                Login
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-log-in"></use></svg>
+              </a>
+            </div>
+          {% endif %}
           <p class="cta-note">Link shortening is not live just yet. Check back soon.</p>
         </div>
       </div>
@@ -349,7 +329,6 @@
       <div class="col-6 col-lg-3">
         <h2 class="footer-heading">Coming soon</h2>
         <ul class="footer-links footer-links--muted">
-          <li>Accounts</li>
           <li>Link creation</li>
           <li>Analytics dashboard</li>
         </ul>

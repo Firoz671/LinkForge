@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}Your account — LinkForge{% endblock %}
+
+{% block meta_description %}View your LinkForge account details.{% endblock %}
+
+{% block body_class %}auth-page{% endblock %}
+
+{% block content %}
+<main id="main-content" class="auth-main">
+  <section class="auth-section" aria-labelledby="profile-title">
+    <div class="container">
+      <div class="auth-shell">
+        <div class="auth-card account-card">
+          <header class="auth-card__header account-card__header">
+            <span class="account-avatar" aria-hidden="true">{{ user.username|first|upper }}</span>
+            <div>
+              <p class="auth-card__eyebrow">Your account</p>
+              <h1 class="auth-card__title" id="profile-title">Welcome, {{ user.username }}.</h1>
+              <p class="auth-card__lead">
+                This is your private LinkForge account area. Only the details for the signed-in
+                account are shown here.
+              </p>
+            </div>
+          </header>
+
+          <dl class="account-details">
+            <div class="account-detail">
+              <dt>Username</dt>
+              <dd>{{ user.username }}</dd>
+            </div>
+            <div class="account-detail">
+              <dt>Email address</dt>
+              <dd>{{ user.email|default:"Not provided" }}</dd>
+            </div>
+            <div class="account-detail">
+              <dt>Member since</dt>
+              <dd>{{ user.date_joined|date:"F j, Y" }}</dd>
+            </div>
+            <div class="account-detail">
+              <dt>Account status</dt>
+              <dd>
+                <span class="status-pill">
+                  <span class="status-pill__dot" aria-hidden="true"></span>
+                  Active
+                </span>
+              </dd>
+            </div>
+          </dl>
+
+          <div class="account-next">
+            <h2 class="account-next__title">What's next?</h2>
+            <p class="account-next__text">
+              Link creation and click analytics are coming in a future phase. Your account is ready
+              for them.
+            </p>
+          </div>
+        </div>
+
+        <p class="auth-footnote">&copy; {% now "Y" %} LinkForge. Built for clean, confident sharing.</p>
+      </div>
+    </div>
+  </section>
+</main>
+{% endblock %}

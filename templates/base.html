@@ -18,6 +18,61 @@
 <body class="{% block body_class %}{% endblock %}">
   <a class="skip-link" href="#main-content">Skip to main content</a>
   {% include "partials/_icons.html" %}
+
+  {% with view_name=request.resolver_match.view_name %}
+  <header class="site-header" id="top">
+    <nav class="navbar navbar-expand-lg" aria-label="Primary navigation">
+      <div class="container">
+        <a class="navbar-brand brand" href="{% url 'home' %}" aria-label="LinkForge home">
+          <img class="brand-mark" src="{% static 'images/logo-mark.svg' %}" alt="" width="38" height="38">
+          <span class="brand-name">Link<span class="brand-name__accent">Forge</span></span>
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#primaryNav" aria-controls="primaryNav" aria-expanded="false" aria-label="Toggle navigation">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="primaryNav">
+          <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+            <li class="nav-item">
+              <a class="nav-link{% if view_name == 'home' %} active{% endif %}" href="{% url 'home' %}"{% if view_name == 'home' %} aria-current="page"{% endif %}>Home</a>
+            </li>
+          </ul>
+          <div class="navbar-auth d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2">
+            {% if user.is_authenticated %}
+              <a class="account-chip{% if view_name == 'accounts:profile' %} active{% endif %}" href="{% url 'accounts:profile' %}" title="Your account"{% if view_name == 'accounts:profile' %} aria-current="page"{% endif %}>
+                <span class="account-chip__avatar" aria-hidden="true">{{ user.username|first|upper }}</span>
+                <span class="account-chip__name">{{ user.username }}</span>
+              </a>
+              <form method="post" action="{% url 'accounts:logout' %}" class="logout-form">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-nav-logout">
+                  <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-logout"></use></svg>
+                  Logout
+                </button>
+              </form>
+            {% else %}
+              <a class="btn btn-nav-login{% if view_name == 'accounts:login' %} active{% endif %}" href="{% url 'accounts:login' %}"{% if view_name == 'accounts:login' %} aria-current="page"{% endif %}>Login</a>
+              <a class="btn btn-brand btn-nav-register{% if view_name == 'accounts:register' %} active{% endif %}" href="{% url 'accounts:register' %}"{% if view_name == 'accounts:register' %} aria-current="page"{% endif %}>Register</a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </nav>
+  </header>
+  {% endwith %}
+
+  {% if messages %}
+    <div class="flash-messages" aria-live="polite">
+      <div class="container">
+        {% for message in messages %}
+          <div class="alert alert-{% if message.level_tag == 'error' %}danger{% else %}{{ message.level_tag }}{% endif %} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+
   {% block content %}{% endblock %}
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" integrity="sha384-WyOxWvTyr1QaMPfiPJSv76iReVthorl5uWlFtZPyK0IEB0hGzo9y5Bp9mYanr8Bu" crossorigin="anonymous"></script>
   <script src="{% static 'js/main.js' %}" defer></script>

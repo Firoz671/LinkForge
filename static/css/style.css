@@ -164,14 +164,6 @@ svg {
   color: var(--lf-white);
 }
 
-.btn-brand:disabled {
-  background: var(--lf-gradient);
-  color: var(--lf-white);
-  opacity: 1;
-  cursor: not-allowed;
-  box-shadow: 0 16px 30px -14px rgba(79, 70, 229, 0.55);
-}
-
 .btn-ghost {
   display: inline-flex;
   align-items: center;
@@ -189,27 +181,6 @@ svg {
   color: var(--lf-indigo-700);
   transform: translateY(-2px);
   box-shadow: 0 16px 30px -20px rgba(30, 27, 75, 0.35);
-}
-
-.cta-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.28rem 0.52rem;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 999px;
-  background-color: rgba(255, 255, 255, 0.16);
-  color: var(--lf-white);
-  font-size: 0.66rem;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  line-height: 1;
-  text-transform: uppercase;
-}
-
-.cta-badge--indigo {
-  border-color: var(--lf-indigo-100);
-  background-color: var(--lf-indigo-50);
-  color: var(--lf-indigo-700);
 }
 
 /* Header and navigation
@@ -286,6 +257,11 @@ svg {
   color: var(--lf-indigo-700);
 }
 
+.navbar-nav .nav-link.active {
+  background-color: var(--lf-indigo-50);
+  color: var(--lf-indigo-700);
+}
+
 .navbar-toggler {
   padding: 0.45rem 0.6rem;
   border: 1px solid var(--lf-border);
@@ -298,28 +274,119 @@ svg {
   box-shadow: 0 0 0 0.22rem rgba(79, 70, 229, 0.18);
 }
 
-.launch-pill {
-  display: inline-flex;
+.navbar-auth {
+  display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.48rem 0.85rem;
-  border: 1px solid var(--lf-indigo-100);
-  border-radius: 999px;
+}
+
+.btn-nav-login,
+.btn-nav-logout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.58rem 1rem;
+  border: 1px solid var(--lf-border);
+  border-radius: 0.75rem;
+  background-color: var(--lf-white);
+  color: var(--lf-indigo-900);
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.3;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.btn-nav-login:hover,
+.btn-nav-logout:hover {
+  border-color: #c7d2fe;
   background-color: var(--lf-indigo-50);
   color: var(--lf-indigo-700);
-  font-size: 0.78rem;
+}
+
+.btn-nav-login.active {
+  border-color: #c7d2fe;
+  background-color: var(--lf-indigo-50);
+  color: var(--lf-indigo-700);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+}
+
+.btn-nav-register {
+  padding: 0.58rem 1.05rem;
+  border-radius: 0.75rem;
+  font-size: 0.9rem;
+  line-height: 1.3;
+}
+
+.btn-nav-register.active {
+  background: linear-gradient(120deg, var(--lf-indigo-700) 0%, var(--lf-blue-700) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.22),
+    0 12px 24px -14px rgba(79, 70, 229, 0.7);
+}
+
+.account-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  max-width: 100%;
+  padding: 0.36rem 0.85rem 0.36rem 0.42rem;
+  border: 1px solid var(--lf-border);
+  border-radius: 999px;
+  background-color: var(--lf-white);
+  color: var(--lf-slate-800);
+  font-size: 0.9rem;
   font-weight: 700;
-  letter-spacing: 0.01em;
-  line-height: 1.2;
+  line-height: 1.3;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.account-chip:hover {
+  border-color: #c7d2fe;
+  background-color: var(--lf-indigo-50);
+  color: var(--lf-indigo-700);
+}
+
+.account-chip.active {
+  border-color: #c7d2fe;
+  background-color: var(--lf-indigo-50);
+  color: var(--lf-indigo-700);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+}
+
+.account-chip__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--lf-gradient);
+  color: var(--lf-white);
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.account-chip__name {
+  max-width: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.launch-pill__dot {
-  width: 0.45rem;
-  height: 0.45rem;
-  border-radius: 50%;
-  background-color: var(--lf-blue-500);
-  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.14);
+.logout-form {
+  display: flex;
+}
+
+.logout-form .btn {
+  width: 100%;
 }
 
 /* Hero
@@ -980,11 +1047,36 @@ svg {
   box-shadow: 0 18px 36px -16px rgba(8, 15, 40, 0.6);
 }
 
-.btn-light-cta:disabled {
-  background-color: var(--lf-white);
-  color: var(--lf-indigo-800);
-  opacity: 1;
-  cursor: not-allowed;
+.btn-light-cta:hover {
+  background-color: var(--lf-indigo-50);
+  color: var(--lf-indigo-900);
+  transform: translateY(-2px);
+}
+
+.btn-outline-light-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background-color: rgba(255, 255, 255, 0.08);
+  color: var(--lf-white);
+  box-shadow: none;
+}
+
+.btn-outline-light-cta:hover {
+  border-color: var(--lf-white);
+  background-color: rgba(255, 255, 255, 0.16);
+  color: var(--lf-white);
+  transform: translateY(-2px);
+}
+
+.cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem;
 }
 
 .cta-note {
@@ -1061,8 +1153,57 @@ svg {
   font-size: 0.82rem;
 }
 
+/* Flash messages
+   ========================================================================== */
+
+.flash-messages {
+  padding-top: 1rem;
+}
+
+.flash-messages .alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+  padding: 0.85rem 3rem 0.85rem 1rem;
+  border: 1px solid transparent;
+  border-radius: 0.9rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  box-shadow: var(--lf-shadow-sm);
+}
+
+.flash-messages .alert-success {
+  border-color: #bbf7d0;
+  background-color: #f0fdf4;
+  color: #166534;
+}
+
+.flash-messages .alert-danger {
+  border-color: #fecaca;
+  background-color: #fef2f2;
+  color: #b42318;
+}
+
+.flash-messages .alert-warning {
+  border-color: #fde68a;
+  background-color: #fffbeb;
+  color: #92400e;
+}
+
+.flash-messages .alert-info {
+  border-color: var(--lf-blue-100);
+  background-color: var(--lf-blue-50);
+  color: var(--lf-blue-700);
+}
+
 /* Authentication pages
    ========================================================================== */
+
+.auth-page {
+  background-color: var(--lf-surface);
+}
 
 .auth-main {
   background:
@@ -1315,7 +1456,122 @@ svg {
   text-align: center;
 }
 
+/* Account page
+   ========================================================================== */
+
+.account-card {
+  max-width: 40rem;
+}
+
+.account-card__header {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.account-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  flex-shrink: 0;
+  border-radius: 1rem;
+  background: var(--lf-gradient);
+  color: var(--lf-white);
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 14px 26px -14px rgba(79, 70, 229, 0.65);
+}
+
+.account-details {
+  display: grid;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--lf-border);
+  border-radius: 1rem;
+  background-color: #fbfcff;
+}
+
+.account-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 1rem;
+  padding: 0.95rem 1.1rem;
+}
+
+.account-detail + .account-detail {
+  border-top: 1px solid var(--lf-border);
+}
+
+.account-detail dt {
+  color: var(--lf-slate-500);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.account-detail dd {
+  margin: 0;
+  color: var(--lf-ink);
+  font-size: 0.95rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.28rem 0.7rem;
+  border-radius: 999px;
+  background-color: #ecfdf3;
+  color: #166534;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.status-pill__dot {
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  background-color: #22c55e;
+}
+
+.account-next {
+  margin-top: 1.5rem;
+  padding: 1.1rem 1.2rem;
+  border: 1px dashed #c7d2fe;
+  border-radius: 1rem;
+  background-color: var(--lf-indigo-50);
+}
+
+.account-next__title {
+  margin: 0 0 0.35rem;
+  color: var(--lf-indigo-900);
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.account-next__text {
+  margin: 0;
+  color: var(--lf-slate-600);
+  font-size: 0.88rem;
+  line-height: 1.65;
+}
+
 @media (max-width: 575.98px) {
+  .account-card__header {
+    flex-direction: column;
+  }
+
   .auth-section {
     padding-top: 2rem;
   }
@@ -1375,9 +1631,10 @@ svg {
     padding: 0.7rem 0.85rem;
   }
 
-  .site-header .launch-pill {
-    margin-top: 0.65rem;
-    margin-left: 0.85rem;
+  .navbar-auth {
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--lf-border);
   }
 
   .hero-copy {
@@ -1471,12 +1728,13 @@ svg {
     width: 100%;
   }
 
+  .cta-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
   .cta-panel .btn {
     width: 100%;
-    flex-direction: column;
-    gap: 0.45rem;
-    padding-top: 0.95rem;
-    padding-bottom: 0.95rem;
   }
 }
 

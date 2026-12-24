@@ -6,7 +6,8 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import REDIRECT_FIELD_NAME, login
 from django.contrib.auth import views as auth_views
-from django.shortcuts import redirect, resolve_url
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import redirect, render, resolve_url
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.generic import FormView
@@ -108,3 +109,9 @@ class LogoutView(auth_views.LogoutView):
         response = super().post(request, *args, **kwargs)
         messages.success(request, "You have been logged out successfully.")
         return response
+
+
+@login_required
+def profile(request):
+    """Show only the signed-in user's own account details."""
+    return render(request, "accounts/profile.html")

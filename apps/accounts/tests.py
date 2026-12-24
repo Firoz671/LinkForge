@@ -1,6 +1,7 @@
 """Automated tests for LinkForge authentication and account pages."""
 
-from urllib.parse import quote
+import re
+from urllib.parse import quote, urlsplit
 
 import pytest
 from django.conf import global_settings, settings
@@ -773,3 +774,334 @@ def test_logout_ignores_next_in_post_data(client):
     assert response.status_code == 302
     assert response["Location"] == "/"
     assert "_auth_user_id" not in client.session
+
+
+# Authentication-aware navigation, messages, and profile access control
+
+
+def extract_header(html):
+    match = re.search(r"<header\b.*?</header>", html, re.DOTALL)
+    assert match is not None, "Expected the shared navigation header in the response"
+    return match.group(0)
+
+
+def find_anchor(header, href, text=None):
+    pattern = rf'<a\b[^>]*\bhref="{re.escape(href)}"[^>]*>.*?</a>'
+    for match in re.finditer(pattern, header, re.DOTALL):
+        anchor = match.group(0)
+        if text is None or anchor.endswith(f">{text}</a>"):
+            return anchor
+    return None
+
+
+def assert_active_link(header, href, *, active, text=None):
+    anchor = find_anchor(header, href, text=text)
+    assert anchor is not None, f"Expected a navigation link to {href}"
+    opening_tag = anchor.split(">", 1)[0]
+    assert (" active" in opening_tag) is active
+    assert ('aria-current="page"' in opening_tag) is active
+
+
+def test_profile_url_resolves():
+    assert reverse("accounts:profile") == "/accounts/profile/"
+
+
+def test_anonymous_navigation_shows_home_login_and_register(client):
+    response = client.get(reverse("home"))
+    header = extract_header(response.content.decode())
+
+    assert ">Home</a>" in find_anchor(header, "/", text="Home")
+    assert ">Login</a>" in find_anchor(header, "/accounts/login/", text="Login")
+    assert ">Register</a>" in find_anchor(header, "/accounts/register/", text="Register")
+    assert "/accounts/logout/" not in header
+    assert "/accounts/profile/" not in header
+    assert "Logout" not in header
+    assert "csrfmiddlewaretoken" not in header
+
+    assert_active_link(header, "/", active=True, text="Home")
+    assert_active_link(header, "/accounts/login/", active=False, text="Login")
+    assert_active_link(header, "/accounts/register/", active=False, text="Register")
+    assert header.count('aria-current="page"') == 1
+
+
+def test_authenticated_navigation_shows_username_and_post_logout_form(client):
+    client.force_login(create_user(username="alice", email="alice@example.com"))
+    response = client.get(reverse("home"))
+    header = extract_header(response.content.decode())
+
+    chip = find_anchor(header, "/accounts/profile/")
+    assert chip is not None
+    assert "alice" in chip
+    assert ">A</span>" in chip
+    assert "/accounts/login/" not in header
+    assert "/accounts/register/" not in header
+
+    form_match = re.search(
+        r'<form\b[^>]*action="/accounts/logout/"[^>]*>.*?</form>', header, re.DOTALL
+    )
+    assert form_match is not None
+    logout_form = form_match.group(0)
+    assert 'method="post"' in logout_form
+    assert 'name="csrfmiddlewaretoken"' in logout_form
+    assert "Logout" in logout_form
+
+
+def test_login_page_marks_login_active(client):
+    header = extract_header(client.get(reverse("accounts:login")).content.decode())
+
+    assert find_anchor(header, "/", text="Home") is not None
+    assert_active_link(header, "/", active=False, text="Home")
+    assert_active_link(header, "/accounts/login/", active=True, text="Login")
+    assert_active_link(header, "/accounts/register/", active=False, text="Register")
+    assert header.count('aria-current="page"') == 1
+
+
+def test_register_page_marks_register_active(client):
+    header = extract_header(client.get(reverse("accounts:register")).content.decode())
+
+    assert find_anchor(header, "/", text="Home") is not None
+    assert_active_link(header, "/", active=False, text="Home")
+    assert_active_link(header, "/accounts/login/", active=False, text="Login")
+    assert_active_link(header, "/accounts/register/", active=True, text="Register")
+    assert header.count('aria-current="page"') == 1
+
+
+def test_authenticated_navigation_active_states(client):
+    client.force_login(create_user(username="alice", email="alice@example.com"))
+
+    home_header = extract_header(client.get(reverse("home")).content.decode())
+    assert_active_link(home_header, "/", active=True, text="Home")
+    assert_active_link(home_header, "/accounts/profile/", active=False)
+    assert home_header.count('aria-current="page"') == 1
+
+    profile_header = extract_header(client.get(reverse("accounts:profile")).content.decode())
+    assert_active_link(profile_header, "/", active=False, text="Home")
+    assert_active_link(profile_header, "/accounts/profile/", active=True)
+    assert profile_header.count('aria-current="page"') == 1
+
+
+def test_shared_navigation_links_resolve(client):
+    anonymous = client.get(reverse("home"))
+    anonymous_header = extract_header(anonymous.content.decode())
+    anonymous_hrefs = set(re.findall(r'<a\b[^>]*\bhref="(/[^"]*)"', anonymous_header))
+    assert anonymous_hrefs == {"/", "/accounts/login/", "/accounts/register/"}
+    for href in anonymous_hrefs:
+        assert client.get(href).status_code == 200
+
+    client.force_login(create_user(username="alice", email="alice@example.com"))
+    authenticated = client.get(reverse("home"))
+    authenticated_header = extract_header(authenticated.content.decode())
+    authenticated_hrefs = set(re.findall(r'<a\b[^>]*\bhref="(/[^"]*)"', authenticated_header))
+    assert authenticated_hrefs == {"/", "/accounts/profile/"}
+    for href in authenticated_hrefs:
+        assert client.get(href).status_code == 200
+
+
+def test_navigation_logout_form_submits_with_csrf_token():
+    csrf_client = Client(enforce_csrf_checks=True)
+    user = create_user(username="alice", email="alice@example.com")
+    csrf_client.force_login(user)
+    page = csrf_client.get(reverse("home"))
+    header = extract_header(page.content.decode())
+    form_match = re.search(
+        r'<form\b[^>]*action="/accounts/logout/"[^>]*>.*?</form>', header, re.DOTALL
+    )
+    assert form_match is not None
+    token_match = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', form_match.group(0))
+    assert token_match is not None
+
+    response = csrf_client.post(
+        reverse("accounts:logout"),
+        {"csrfmiddlewaretoken": token_match.group(1)},
+    )
+
+    assert response.status_code == 302
+    assert response["Location"] == "/"
+    assert "_auth_user_id" not in csrf_client.session
+
+
+def test_registration_success_message_is_rendered_on_landing_page(client):
+    response = client.post(reverse("accounts:register"), register_data(), follow=True)
+
+    content = response.content.decode()
+    assert response.status_code == 200
+    assert response.redirect_chain[-1][0] == "/"
+    assert "Welcome to LinkForge, alice! Your account is ready." in content
+    assert "alert-success" in content
+
+
+def test_login_success_message_is_rendered_on_landing_page(client):
+    create_user(username="alice", email="alice@example.com")
+
+    response = client.post(
+        reverse("accounts:login"),
+        {"username": "alice", "password": OTHER_STRONG_PASSWORD},
+        follow=True,
+    )
+
+    content = response.content.decode()
+    assert response.status_code == 200
+    assert "Welcome back, alice!" in content
+    assert "alert-success" in content
+
+
+def test_logout_success_message_is_rendered_on_landing_page(client):
+    client.force_login(create_user(username="alice", email="alice@example.com"))
+
+    response = client.post(reverse("accounts:logout"), follow=True)
+
+    content = response.content.decode()
+    assert response.status_code == 200
+    assert "You have been logged out successfully." in content
+    assert "alert-success" in content
+
+
+def test_profile_requires_login(client):
+    response = client.get(reverse("accounts:profile"))
+
+    assert response.status_code == 302
+    assert response["Location"] == "/accounts/login/?next=/accounts/profile/"
+
+
+def test_login_round_trip_returns_user_to_profile(client):
+    create_user(username="alice", email="alice@example.com")
+
+    protected = client.get(reverse("accounts:profile"))
+    assert protected.status_code == 302
+    login_url = protected["Location"]
+
+    login_page = client.get(login_url)
+    assert 'name="next" value="/accounts/profile/"' in login_page.content.decode()
+
+    logged_in = client.post(
+        login_url,
+        {
+            "username": "alice",
+            "password": OTHER_STRONG_PASSWORD,
+            "next": "/accounts/profile/",
+        },
+    )
+
+    assert logged_in.status_code == 302
+    assert logged_in["Location"] == "/accounts/profile/"
+
+    profile = client.get(logged_in["Location"])
+    assert profile.status_code == 200
+    template_names = [template.name for template in profile.templates]
+    assert "accounts/profile.html" in template_names
+    assert "base.html" in template_names
+    assert "Welcome, alice." in profile.content.decode()
+
+
+def test_profile_shows_only_the_signed_in_users_details(client):
+    alice = create_user(username="alice", email="alice@example.com")
+    create_user(
+        username="zara_private",
+        email="zara.private@example.com",
+        password=STRONG_PASSWORD,
+    )
+    client.force_login(alice)
+
+    response = client.get(reverse("accounts:profile"))
+
+    content = response.content.decode()
+    assert response.status_code == 200
+    assert response.context["user"] == alice
+    assert "alice@example.com" in content
+    assert "Member since" in content
+    assert "zara_private" not in content
+    assert "zara.private@example.com" not in content
+    assert OTHER_STRONG_PASSWORD not in content
+    assert alice.password not in content
+
+
+def test_profile_ignores_query_parameters_and_unknown_user_paths(client):
+    alice = create_user(username="alice", email="alice@example.com")
+    create_user(
+        username="zara_private",
+        email="zara.private@example.com",
+        password=STRONG_PASSWORD,
+    )
+    client.force_login(alice)
+
+    filtered = client.get(reverse("accounts:profile"), {"user": "zara_private"})
+    assert filtered.status_code == 200
+    assert "alice@example.com" in filtered.content.decode()
+    assert "zara_private" not in filtered.content.decode()
+
+    other_profile = client.get(f"{reverse('accounts:profile')}999/")
+    assert other_profile.status_code == 404
+
+
+def test_profile_escapes_user_supplied_values(client):
+    user = User.objects.create_user(
+        username="<b>bold</b>",
+        email="<i>email@example.com</i>",
+        password=OTHER_STRONG_PASSWORD,
+    )
+    client.force_login(user)
+
+    response = client.get(reverse("accounts:profile"))
+
+    content = response.content.decode()
+    assert "<b>bold</b>" not in content
+    assert "&lt;b&gt;bold&lt;/b&gt;" in content
+    assert "<i>email@example.com</i>" not in content
+    assert "&lt;i&gt;email@example.com&lt;/i&gt;" in content
+
+
+def test_profile_redirect_flow_does_not_allow_external_redirect(client):
+    create_user(username="alice", email="alice@example.com")
+
+    protected = client.get(reverse("accounts:profile"), {"next": "https://evil.example/phish"})
+    assert protected.status_code == 302
+    login_url = protected["Location"]
+    assert login_url.startswith("/accounts/login/?next=/accounts/profile/")
+
+    logged_in = client.post(
+        login_url,
+        {
+            "username": "alice",
+            "password": OTHER_STRONG_PASSWORD,
+            "next": "/accounts/profile/?next=https://evil.example/phish",
+        },
+    )
+
+    assert logged_in.status_code == 302
+    destination = urlsplit(logged_in["Location"])
+    assert destination.scheme == ""
+    assert destination.netloc == ""
+    assert destination.path == "/accounts/profile/"
+
+    profile = client.get(logged_in["Location"])
+    assert profile.status_code == 200
+    assert "Welcome, alice." in profile.content.decode()
+    assert "evil.example" not in profile.content.decode()
+
+
+def test_anonymous_landing_page_offers_working_auth_ctas(client):
+    response = client.get(reverse("home"))
+    content = response.content.decode()
+
+    assert response.status_code == 200
+    assert content.count('href="/accounts/register/"') >= 3
+    assert content.count('href="/accounts/login/"') >= 3
+    assert "Create your free account" in content
+    assert "Shorten your first link" not in content
+    assert "Link shortening is not live just yet." in content
+
+
+def test_authenticated_landing_page_offers_account_ctas(client):
+    client.force_login(create_user(username="alice", email="alice@example.com"))
+
+    response = client.get(reverse("home"))
+    content = response.content.decode()
+
+    assert response.status_code == 200
+    assert "Welcome back, alice" in content
+    assert "Your LinkForge account is ready." in content
+    assert content.count('href="/accounts/profile/"') >= 3
+    assert 'href="/accounts/login/"' not in content
+    assert 'href="/accounts/register/"' not in content
+    assert "Shorten your first link" not in content
+    assert "Link shortening is not live just yet." in content
