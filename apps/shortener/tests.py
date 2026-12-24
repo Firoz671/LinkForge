@@ -1581,3 +1581,105 @@ def test_list_shows_delete_action_only_for_owners_links(client):
     assert response.status_code == 200
     assert f'href="/links/{own_link.pk}/delete/"' in content
     assert f'href="/links/{bob_link.pk}/delete/"' not in content
+
+
+# UI integration
+
+
+def extract_nav_header(client, url):
+    response = client.get(url)
+    assert response.status_code == 200
+    match = re.search(r"<header\b.*?</header>", response.content.decode(), re.DOTALL)
+    assert match is not None
+    return match.group(0)
+
+
+def find_header_anchor(header, href, text=None):
+    pattern = rf'<a\b[^>]*\bhref="{re.escape(href)}"[^>]*>.*?</a>'
+    for match in re.finditer(pattern, header, re.DOTALL):
+        anchor = match.group(0)
+        if text is None or anchor.endswith(f">{text}</a>"):
+            return anchor
+    raise AssertionError(f"Expected a header link to {href} with text {text}")
+
+
+def test_authenticated_navigation_marks_links_active_across_shortener_pages(client):
+    owner = login_user(client)
+    link = create_link(owner, code="Ab12Cd9")
+    pages = [
+        reverse("shortener:list"),
+        reverse("shortener:create"),
+        reverse("shortener:edit", args=[link.pk]),
+        reverse("shortener:delete", args=[link.pk]),
+    ]
+
+    for page_url in pages:
+        header = extract_nav_header(client, page_url)
+        anchor = find_header_anchor(header, "/links/")
+        opening_tag = anchor.split(">", 1)[0]
+
+        assert ">Links</a>" in anchor
+        assert 'class="nav-link active"' in opening_tag
+        assert 'aria-current="page"' in opening_tag
+        assert header.count('aria-current="page"') == 1
+
+
+def test_authenticated_navigation_does_not_mark_links_active_on_home_or_profile(client):
+    login_user(client)
+
+    home_header = extract_nav_header(client, reverse("home"))
+    home_links = find_header_anchor(home_header, "/links/").split(">", 1)[0]
+    assert 'class="nav-link"' in home_links
+    assert "aria-current" not in home_links
+    home_active = find_header_anchor(home_header, "/", text="Home").split(">", 1)[0]
+    assert 'aria-current="page"' in home_active
+    assert home_header.count('aria-current="page"') == 1
+
+    profile_header = extract_nav_header(client, reverse("accounts:profile"))
+    profile_links = find_header_anchor(profile_header, "/links/").split(">", 1)[0]
+    assert 'class="nav-link"' in profile_links
+    assert "aria-current" not in profile_links
+    profile_active = find_header_anchor(profile_header, "/accounts/profile/").split(">", 1)[0]
+    assert 'aria-current="page"' in profile_active
+    assert profile_header.count('aria-current="page"') == 1
+
+
+def test_anonymous_navigation_does_not_show_links_entry(client):
+    header = extract_nav_header(client, reverse("home"))
+
+    assert "/links/" not in header
+    assert ">Links</a>" not in header
+    home_active = find_header_anchor(header, "/", text="Home").split(">", 1)[0]
+    assert 'class="nav-link active"' in home_active
+    assert 'aria-current="page"' in home_active
+
+
+def test_profile_page_links_to_shortener_tools(client):
+    login_user(client)
+
+    response = client.get(reverse("accounts:profile"))
+    content = response.content.decode()
+
+    assert response.status_code == 200
+    assert 'href="/links/new/"' in content
+    assert 'href="/links/"' in content
+    assert "Your link tools are ready." in content
+    assert "Shorten a URL" in content
+    assert "View your links" in content
+    assert "Detailed analytics are coming in a future phase." in content
+    assert "Link creation and click analytics are coming" not in content
+
+
+def test_list_shows_copy_button_for_short_link(client):
+    owner = login_user(client)
+    create_link(owner, code="Ab12Cd9")
+
+    response = client.get(reverse("shortener:list"))
+    content = response.content.decode()
+
+    assert response.status_code == 200
+    assert 'class="link-card__action link-card__copy"' in content
+    assert 'data-copy-text="http://testserver/Ab12Cd9"' in content
+    assert 'aria-label="Copy short link /Ab12Cd9"' in content
+    assert "data-copy-label>Copy</span>" in content
+    assert 'id="icon-copy"' in content

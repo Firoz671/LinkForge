@@ -35,6 +35,13 @@
             <li class="nav-item">
               <a class="nav-link{% if view_name == 'home' %} active{% endif %}" href="{% url 'home' %}"{% if view_name == 'home' %} aria-current="page"{% endif %}>Home</a>
             </li>
+            {% if user.is_authenticated %}
+              {% with section=view_name|slice:":10" %}
+                <li class="nav-item">
+                  <a class="nav-link{% if section == 'shortener:' %} active{% endif %}" href="{% url 'shortener:list' %}"{% if section == 'shortener:' %} aria-current="page"{% endif %}>Links</a>
+                </li>
+              {% endwith %}
+            {% endif %}
           </ul>
           <div class="navbar-auth d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2">
             {% if user.is_authenticated %}

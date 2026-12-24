@@ -56,6 +56,15 @@
                     </span>
                   </div>
                   <div class="link-card__actions">
+                    <button
+                      type="button"
+                      class="link-card__action link-card__copy"
+                      data-copy-text="{{ request.scheme }}://{{ request.get_host }}{{ short_path }}"
+                      aria-label="Copy short link /{{ link.short_code }}"
+                    >
+                      <svg class="icon icon--xs" aria-hidden="true"><use href="#icon-copy"></use></svg>
+                      <span data-copy-label>Copy</span>
+                    </button>
                     <a
                       class="link-card__action"
                       href="{% url 'shortener:edit' link.pk %}"

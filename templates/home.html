@@ -26,13 +26,13 @@
             </p>
             <div class="hero-actions">
               {% if user.is_authenticated %}
-                <a class="btn btn-brand btn-lg" href="{% url 'accounts:profile' %}">
-                  View your account
+                <a class="btn btn-brand btn-lg" href="{% url 'shortener:create' %}">
+                  Shorten a URL
                   <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
                 </a>
-                <a class="btn btn-ghost btn-lg" href="#how-it-works">
-                  See how it works
-                  <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-down"></use></svg>
+                <a class="btn btn-ghost btn-lg" href="{% url 'shortener:list' %}">
+                  View your links
+                  <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-link"></use></svg>
                 </a>
               {% else %}
                 <a class="btn btn-brand btn-lg" href="{% url 'accounts:register' %}">
@@ -48,15 +48,15 @@
             <p class="hero-note">
               <svg class="icon icon--xs" aria-hidden="true"><use href="#icon-check-circle"></use></svg>
               {% if user.is_authenticated %}
-                You're signed in as <strong>{{ user.username }}</strong>. Link creation is launching soon.
+                You're signed in as <strong>{{ user.username }}</strong>. Your link library is ready.
               {% else %}
-                Free to join. Link creation is launching soon.
+                Free to join. Start shortening links in moments.
               {% endif %}
             </p>
           </div>
         </div>
         <div class="col-lg-6">
-          <div class="hero-visual" role="img" aria-label="Product preview showing a long URL becoming a short LinkForge link with fast redirects and clear analytics.">
+          <div class="hero-visual" role="img" aria-label="Product preview showing a long URL becoming a short LinkForge link with fast redirects and click tracking.">
             <div class="preview-card">
               <div class="preview-card__top">
                 <span class="window-dots" aria-hidden="true">
@@ -90,7 +90,7 @@
                 <span class="preview-block__label">Short link</span>
                 <div class="preview-url preview-url--short">
                   <img class="preview-url__favicon" src="{% static 'images/logo-mark.svg' %}" alt="" width="24" height="24">
-                  <span class="preview-url__text">linkforge.example/demo</span>
+                  <span class="preview-url__text">linkforge.example/Ab12Cd9</span>
                   <span class="preview-url__tag">Preview</span>
                 </div>
               </div>
@@ -110,8 +110,8 @@
                     <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-chart"></use></svg>
                   </span>
                   <span>
-                    <strong>Clear analytics</strong>
-                    <small>Know what clicks</small>
+                    <strong>Click tracking</strong>
+                    <small>Count every visit</small>
                   </span>
                 </div>
               </div>
@@ -170,10 +170,10 @@
             <span class="feature-card__icon feature-card__icon--blue" aria-hidden="true">
               <svg class="icon" aria-hidden="true"><use href="#icon-chart"></use></svg>
             </span>
-            <h3 class="feature-card__title">Click-level clarity</h3>
+            <h3 class="feature-card__title">Click counts at a glance</h3>
             <p class="feature-card__text">
-              See which channels, devices, and campaigns are driving attention with straightforward
-              analytics.
+              Every successful redirect is counted automatically, so your library shows how much
+              attention each link is getting.
             </p>
           </article>
         </div>
@@ -240,7 +240,8 @@
             </div>
             <h3 class="step-card__title">Forge a short link</h3>
             <p class="step-card__text">
-              Get a clean, shareable link that is ready for social posts, messages, and print.
+              Get a clean, shareable seven-character link that is ready for social posts, messages,
+              and print.
             </p>
           </article>
         </div>
@@ -252,9 +253,10 @@
                 <svg class="icon" aria-hidden="true"><use href="#icon-chart"></use></svg>
               </span>
             </div>
-            <h3 class="step-card__title">Share and measure</h3>
+            <h3 class="step-card__title">Share and count clicks</h3>
             <p class="step-card__text">
-              Send it anywhere and follow how your audience responds from one clear dashboard.
+              Send it anywhere and watch the click count grow in your library each time someone
+              follows it.
             </p>
           </article>
         </div>
@@ -268,23 +270,27 @@
         <div class="cta-panel__content">
           {% if user.is_authenticated %}
             <p class="section-eyebrow section-eyebrow--light">Welcome back, {{ user.username }}</p>
-            <h2 class="cta-title" id="cta-title">Your LinkForge account is ready.</h2>
+            <h2 class="cta-title" id="cta-title">Ready to forge your next link?</h2>
             <p class="cta-lead">
-              Link creation and click analytics are on the way. Your account is set up and waiting
-              for the next release.
+              Shorten a destination, manage every link in your library, and watch click counts as
+              they grow. Detailed analytics are on the roadmap.
             </p>
             <div class="cta-actions">
-              <a class="btn btn-light-cta btn-lg" href="{% url 'accounts:profile' %}">
-                View your account
+              <a class="btn btn-light-cta btn-lg" href="{% url 'shortener:create' %}">
+                Shorten a URL
                 <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+              </a>
+              <a class="btn btn-outline-light-cta btn-lg" href="{% url 'shortener:list' %}">
+                View your links
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-link"></use></svg>
               </a>
             </div>
           {% else %}
-            <p class="section-eyebrow section-eyebrow--light">Accounts are now open</p>
-            <h2 class="cta-title" id="cta-title">Shorter links are on the horizon.</h2>
+            <p class="section-eyebrow section-eyebrow--light">Link shortening is live</p>
+            <h2 class="cta-title" id="cta-title">Ready to shorten your first link?</h2>
             <p class="cta-lead">
-              Create your free LinkForge account today and be ready to forge, share, and measure
-              links the moment link creation launches.
+              Create your free LinkForge account to turn long URLs into clean short links, keep
+              them organized, and count every click.
             </p>
             <div class="cta-actions">
               <a class="btn btn-light-cta btn-lg" href="{% url 'accounts:register' %}">
@@ -297,7 +303,10 @@
               </a>
             </div>
           {% endif %}
-          <p class="cta-note">Link shortening is not live just yet. Check back soon.</p>
+          <p class="cta-note">
+            Link shortening and click counts are live. The detailed analytics dashboard is coming
+            in a future phase.
+          </p>
         </div>
       </div>
     </div>
@@ -323,14 +332,22 @@
         <ul class="footer-links">
           <li><a href="#features">Features</a></li>
           <li><a href="#how-it-works">How it works</a></li>
+          {% if user.is_authenticated %}
+            <li><a href="{% url 'shortener:create' %}">Shorten a URL</a></li>
+            <li><a href="{% url 'shortener:list' %}">Your links</a></li>
+          {% else %}
+            <li><a href="{% url 'accounts:register' %}">Create an account</a></li>
+            <li><a href="{% url 'accounts:login' %}">Login</a></li>
+          {% endif %}
           <li><a href="#top">Back to top</a></li>
         </ul>
       </div>
       <div class="col-6 col-lg-3">
-        <h2 class="footer-heading">Coming soon</h2>
+        <h2 class="footer-heading">What's live</h2>
         <ul class="footer-links footer-links--muted">
-          <li>Link creation</li>
-          <li>Analytics dashboard</li>
+          <li>Short links &amp; redirects</li>
+          <li>Automatic click counts</li>
+          <li>Analytics dashboard &mdash; coming soon</li>
         </ul>
       </div>
     </div>

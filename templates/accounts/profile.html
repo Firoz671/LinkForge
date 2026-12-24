@@ -49,11 +49,21 @@
           </dl>
 
           <div class="account-next">
-            <h2 class="account-next__title">What's next?</h2>
+            <h2 class="account-next__title">Your link tools are ready.</h2>
             <p class="account-next__text">
-              Link creation and click analytics are coming in a future phase. Your account is ready
-              for them.
+              Shorten a destination, manage it in your library, and follow its click count.
+              Detailed analytics are coming in a future phase.
             </p>
+            <div class="account-next__actions">
+              <a class="btn btn-brand btn-lg" href="{% url 'shortener:create' %}">
+                Shorten a URL
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+              </a>
+              <a class="btn btn-ghost btn-lg" href="{% url 'shortener:list' %}">
+                View your links
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-link"></use></svg>
+              </a>
+            </div>
           </div>
         </div>
 

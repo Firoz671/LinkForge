@@ -892,7 +892,7 @@ def test_shared_navigation_links_resolve(client):
     authenticated = client.get(reverse("home"))
     authenticated_header = extract_header(authenticated.content.decode())
     authenticated_hrefs = set(re.findall(r'<a\b[^>]*\bhref="(/[^"]*)"', authenticated_header))
-    assert authenticated_hrefs == {"/", "/accounts/profile/"}
+    assert authenticated_hrefs == {"/", "/links/", "/accounts/profile/"}
     for href in authenticated_hrefs:
         assert client.get(href).status_code == 200
 
@@ -1087,8 +1087,12 @@ def test_anonymous_landing_page_offers_working_auth_ctas(client):
     assert content.count('href="/accounts/register/"') >= 3
     assert content.count('href="/accounts/login/"') >= 3
     assert "Create your free account" in content
-    assert "Shorten your first link" not in content
-    assert "Link shortening is not live just yet." in content
+    assert "Ready to shorten your first link?" in content
+    assert "Link shortening is live" in content
+    assert "Link shortening and click counts are live." in content
+    assert "Link shortening is not live just yet." not in content
+    assert 'href="/links/"' not in content
+    assert 'href="/links/new/"' not in content
 
 
 def test_authenticated_landing_page_offers_account_ctas(client):
@@ -1099,9 +1103,12 @@ def test_authenticated_landing_page_offers_account_ctas(client):
 
     assert response.status_code == 200
     assert "Welcome back, alice" in content
-    assert "Your LinkForge account is ready." in content
-    assert content.count('href="/accounts/profile/"') >= 3
+    assert "Ready to forge your next link?" in content
+    assert "Your link library is ready." in content
+    assert content.count('href="/links/new/"') >= 3
+    assert content.count('href="/links/"') >= 3
+    assert 'href="/accounts/profile/"' in content
     assert 'href="/accounts/login/"' not in content
     assert 'href="/accounts/register/"' not in content
-    assert "Shorten your first link" not in content
-    assert "Link shortening is not live just yet." in content
+    assert "Link shortening and click counts are live." in content
+    assert "Link shortening is not live just yet." not in content

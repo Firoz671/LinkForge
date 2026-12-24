@@ -51,4 +51,69 @@
       setVisible(input.type === "password");
     });
   });
+
+  const copyText = async (text) => {
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        // Fall through to the selection-based fallback below.
+      }
+    }
+
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.top = "-9999px";
+    document.body.appendChild(textarea);
+    textarea.select();
+
+    let copied = false;
+    try {
+      copied = document.execCommand("copy");
+    } catch {
+      copied = false;
+    }
+    textarea.remove();
+    return copied;
+  };
+
+  document.querySelectorAll("[data-copy-text]").forEach((button) => {
+    const label = button.querySelector("[data-copy-label]");
+    const originalLabel = label ? label.textContent : "";
+    let resetTimer;
+
+    button.addEventListener("click", async () => {
+      const text = button.getAttribute("data-copy-text") || "";
+      if (!text) {
+        return;
+      }
+
+      let copied = false;
+      try {
+        copied = await copyText(text);
+      } catch {
+        copied = false;
+      }
+
+      if (!copied) {
+        return;
+      }
+
+      button.classList.add("is-copied");
+      if (label) {
+        label.textContent = "Copied";
+      }
+
+      window.clearTimeout(resetTimer);
+      resetTimer = window.setTimeout(() => {
+        button.classList.remove("is-copied");
+        if (label) {
+          label.textContent = originalLabel;
+        }
+      }, 2000);
+    });
+  });
 })();

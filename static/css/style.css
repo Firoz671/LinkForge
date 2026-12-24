@@ -1589,9 +1589,27 @@ svg {
   line-height: 1.65;
 }
 
+.account-next__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 1rem;
+}
+
+.account-next__actions .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
 @media (max-width: 575.98px) {
   .account-card__header {
     flex-direction: column;
+  }
+
+  .account-next__actions .btn {
+    width: 100%;
   }
 
   .auth-section {
@@ -1871,6 +1889,7 @@ svg {
 
 .link-card__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
 }
@@ -1882,7 +1901,11 @@ svg {
   padding: 0.35rem 0.75rem;
   border: 1px solid var(--lf-border);
   border-radius: 999px;
+  appearance: none;
+  background-color: var(--lf-white);
   color: var(--lf-indigo-700);
+  cursor: pointer;
+  font-family: inherit;
   font-size: 0.78rem;
   font-weight: 700;
   line-height: 1.4;
@@ -1896,6 +1919,13 @@ svg {
   border-color: #c7d2fe;
   background-color: var(--lf-indigo-50);
   color: var(--lf-blue-700);
+}
+
+.link-card__action.is-copied,
+.link-card__action.is-copied:hover {
+  border-color: #bbf7d0;
+  background-color: #f0fdf4;
+  color: #166534;
 }
 
 .link-card__action--danger {

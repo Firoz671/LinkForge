@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from django.contrib.staticfiles import finders
 from django.urls import reverse
@@ -18,15 +20,49 @@ def test_landing_page_renders_with_base_template(client):
     assert "base.html" in template_names
 
 
-def test_landing_page_contains_brand_and_placeholder_cta(client):
+def test_landing_page_contains_brand_and_live_shortener_cta(client):
     response = client.get(reverse("home"))
     content = response.content.decode()
 
     assert "LinkForge" in content
     assert "Short links." in content
     assert "How it works" in content
-    assert "Link shortening is not live just yet." in content
+    assert "Link shortening is live" in content
+    assert "Link shortening and click counts are live." in content
+    assert "Analytics dashboard &mdash; coming soon" in content
+    assert "Link shortening is not live just yet." not in content
+    assert 'href="/links/"' not in content
+    assert 'href="/links/new/"' not in content
     assert "bootstrap@5.3.9" in content
+
+
+def test_authenticated_landing_page_promotes_shortener_tools(client, django_user_model):
+    user = django_user_model.objects.create_user(
+        username="alice",
+        email="alice@example.com",
+    )
+    client.force_login(user)
+
+    response = client.get(reverse("home"))
+    content = response.content.decode()
+
+    assert response.status_code == 200
+    assert "Shorten a URL" in content
+    assert "View your links" in content
+    assert "Your link library is ready." in content
+    assert "Ready to forge your next link?" in content
+    assert content.count('href="/links/new/"') >= 3
+    assert content.count('href="/links/"') >= 4
+    assert "Detailed analytics are on the roadmap." in content
+    assert "The detailed analytics dashboard is coming" in content
+
+
+def test_main_js_includes_copy_to_clipboard_support():
+    script_path = finders.find("js/main.js")
+    source = Path(script_path).read_text(encoding="utf-8")
+
+    assert "navigator.clipboard" in source
+    assert 'querySelectorAll("[data-copy-text]")' in source
 
 
 @pytest.mark.parametrize("asset", ["css/style.css", "js/main.js", "images/logo-mark.svg"])
