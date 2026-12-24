@@ -5,7 +5,11 @@ from django import forms
 from apps.forms import BootstrapFormMixin
 
 from .models import ShortURL
-from .validators import MAX_DESTINATION_URL_LENGTH, validate_destination_url
+from .validators import (
+    MAX_DESTINATION_URL_LENGTH,
+    validate_destination_url,
+    validate_public_destination_url,
+)
 
 
 class ShortURLForm(BootstrapFormMixin, forms.ModelForm):
@@ -40,3 +44,16 @@ class ShortURLForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = ShortURL
         fields = ("destination_url",)
+
+
+class GuestShortURLForm(ShortURLForm):
+    """Validate a guest destination, which must be publicly routable."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        destination_field = self.fields["destination_url"]
+        destination_field.validators = [validate_public_destination_url]
+        destination_field.help_text = (
+            "Use a full http:// or https:// public address. LinkForge validates "
+            "the URL without visiting it."
+        )

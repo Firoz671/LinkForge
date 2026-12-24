@@ -12,8 +12,9 @@ from django.views.decorators.http import require_safe
 from django.views.generic import CreateView, DeleteView, ListView, UpdateView
 
 from .codes import ShortCodeGenerationError
-from .forms import ShortURLForm
+from .forms import GuestShortURLForm, ShortURLForm
 from .models import ShortURL
+from .services import GuestLimitError, create_link_for_request
 from .validators import validate_destination_url
 
 logger = logging.getLogger(__name__)
@@ -30,21 +31,32 @@ class LinkListView(LoginRequiredMixin, ListView):
         return ShortURL.objects.filter(owner=self.request.user)
 
 
-class LinkCreateView(LoginRequiredMixin, CreateView):
-    """Create a short link owned by the signed-in user."""
+class LinkCreateView(CreateView):
+    """Create a short link owned by the signed-in user or current guest."""
 
     model = ShortURL
-    form_class = ShortURLForm
     template_name = "shortener/link_form.html"
+
+    def get_form_class(self):
+        if self.request.user.is_authenticated:
+            return ShortURLForm
+        return GuestShortURLForm
 
     def form_valid(self, form):
         try:
-            self.object = ShortURL.objects.create_short_url(
-                owner=self.request.user,
-                destination_url=form.cleaned_data["destination_url"],
-            )
+            self.object = create_link_for_request(self.request, form)
+        except GuestLimitError as exc:
+            form.add_error(None, exc.message)
+            response = self.form_invalid(form)
+            response.status_code = 429
+            if exc.retry_after:
+                response["Retry-After"] = str(exc.retry_after)
+            return response
         except ShortCodeGenerationError:
-            logger.warning("Short code generation failed for user %s", self.request.user.pk)
+            if self.request.user.is_authenticated:
+                logger.warning("Short code generation failed for user %s", self.request.user.pk)
+            else:
+                logger.warning("Short code generation failed for guest link creation")
             form.add_error(
                 None,
                 "We couldn't generate a unique short link. Please try again.",
@@ -55,7 +67,9 @@ class LinkCreateView(LoginRequiredMixin, CreateView):
             reverse("shortener:redirect", args=[self.object.short_code])
         )
         messages.success(self.request, f"Short link created: {short_url}")
-        return redirect("shortener:list")
+        if self.request.user.is_authenticated:
+            return redirect("shortener:list")
+        return redirect("home")
 
 
 class LinkUpdateView(LoginRequiredMixin, UpdateView):

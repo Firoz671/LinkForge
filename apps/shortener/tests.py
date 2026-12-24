@@ -578,18 +578,21 @@ def test_list_url_resolves():
     assert reverse("shortener:list") == "/links/"
 
 
-def test_create_requires_login(client):
+def test_create_page_is_available_to_anonymous_guests(client):
     get_response = client.get(reverse("shortener:create"))
     post_response = client.post(
         reverse("shortener:create"),
-        {"destination_url": "https://example.com/blocked"},
+        {"destination_url": "https://example.com/guest-allowed"},
     )
 
-    assert get_response.status_code == 302
-    assert get_response["Location"] == "/accounts/login/?next=/links/new/"
+    assert get_response.status_code == 200
+    assert "Shorten a URL." in get_response.content.decode()
     assert post_response.status_code == 302
-    assert post_response["Location"] == "/accounts/login/?next=/links/new/"
-    assert ShortURL.objects.count() == 0
+    assert post_response["Location"] == "/"
+    link = ShortURL.objects.get()
+    assert link.destination_url == "https://example.com/guest-allowed"
+    assert link.owner.is_active is False
+    assert link.owner.has_usable_password() is False
 
 
 def test_list_requires_login(client):
@@ -599,31 +602,31 @@ def test_list_requires_login(client):
     assert response["Location"] == "/accounts/login/?next=/links/"
 
 
-def test_login_round_trip_returns_to_create_page(client):
+def test_login_round_trip_returns_to_list_page(client):
     create_user(username="alice", email="alice@example.com")
 
-    protected = client.get(reverse("shortener:create"))
+    protected = client.get(reverse("shortener:list"))
     assert protected.status_code == 302
     login_url = protected["Location"]
-    assert login_url == "/accounts/login/?next=/links/new/"
+    assert login_url == "/accounts/login/?next=/links/"
 
     login_page = client.get(login_url)
-    assert 'name="next" value="/links/new/"' in login_page.content.decode()
+    assert 'name="next" value="/links/"' in login_page.content.decode()
 
     logged_in = client.post(
         login_url,
         {
             "username": "alice",
             "password": PASSWORD,
-            "next": "/links/new/",
+            "next": "/links/",
         },
     )
     assert logged_in.status_code == 302
-    assert logged_in["Location"] == "/links/new/"
+    assert logged_in["Location"] == "/links/"
 
     page = client.get(logged_in["Location"])
     assert page.status_code == 200
-    assert "Shorten a URL." in page.content.decode()
+    assert "Your short links." in page.content.decode()
 
 
 def test_create_page_renders_form_for_authenticated_user(client):
