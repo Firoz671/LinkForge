@@ -1688,6 +1688,21 @@ svg {
   line-height: 1.7;
 }
 
+.link-form__target {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin-bottom: 1.5rem;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--lf-indigo-100);
+  border-radius: var(--lf-radius-sm);
+  background-color: var(--lf-indigo-50);
+}
+
+.link-form__target .link-card__label {
+  margin-bottom: 0;
+}
+
 .link-form__actions {
   display: flex;
   flex-wrap: wrap;
@@ -1786,6 +1801,42 @@ svg {
   color: var(--lf-slate-500);
   font-size: 0.78rem;
   font-weight: 600;
+}
+
+.link-card__stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 1rem;
+}
+
+.link-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.link-card__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--lf-border);
+  border-radius: 999px;
+  color: var(--lf-indigo-700);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.4;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.link-card__action:hover {
+  border-color: #c7d2fe;
+  background-color: var(--lf-indigo-50);
+  color: var(--lf-blue-700);
 }
 
 .link-card__code {

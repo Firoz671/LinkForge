@@ -1110,3 +1110,274 @@ def test_clicks_are_ordered_newest_first():
     Click.objects.filter(pk=newer.pk).update(clicked_at=now)
 
     assert list(link.clicks.all()) == [newer, older]
+
+
+# Owner editing
+
+
+def test_edit_url_resolves():
+    assert reverse("shortener:edit", args=[42]) == "/links/42/edit/"
+
+
+def test_edit_requires_login(client):
+    link = create_link(create_user())
+    edit_url = reverse("shortener:edit", args=[link.pk])
+    expected_login = f"/accounts/login/?next={edit_url}"
+
+    get_response = client.get(edit_url)
+    post_response = client.post(
+        edit_url,
+        {"destination_url": "https://example.com/hijacked"},
+    )
+
+    assert get_response.status_code == 302
+    assert get_response["Location"] == expected_login
+    assert post_response.status_code == 302
+    assert post_response["Location"] == expected_login
+    link.refresh_from_db()
+    assert link.destination_url == DESTINATION
+
+
+def test_edit_page_shows_current_destination_and_short_link(client):
+    owner = login_user(client)
+    link = create_link(owner, code="Ab12Cd9")
+
+    response = client.get(reverse("shortener:edit", args=[link.pk]))
+    content = response.content.decode()
+    template_names = [template.name for template in response.templates]
+    form = response.context["form"]
+
+    assert response.status_code == 200
+    assert "shortener/link_form.html" in template_names
+    assert "base.html" in template_names
+    assert list(form.fields) == ["destination_url"]
+    assert form["destination_url"].value() == DESTINATION
+    assert f'action="/links/{link.pk}/edit/"' in content
+    assert f'value="{DESTINATION}"' in content
+    assert "Edit short link" in content
+    assert "Edit destination." in content
+    assert "The short code and click count stay" in content
+    assert "http://testserver/Ab12Cd9" in content
+    assert 'href="/Ab12Cd9"' in content
+    assert "Save destination" in content
+    assert "Create short link" not in content
+    assert 'href="/links/"' in content
+    assert 'name="csrfmiddlewaretoken"' in content
+
+
+def test_owner_can_update_destination_and_preserves_link_metadata(client):
+    owner = login_user(client)
+    link = create_link(owner, code="Ab12Cd9", destination="https://example.com/old")
+    link.record_click()
+    original_created_at = link.created_at
+    old_updated_at = timezone.now() - timedelta(days=1)
+    ShortURL.objects.filter(pk=link.pk).update(updated_at=old_updated_at)
+
+    response = client.post(
+        reverse("shortener:edit", args=[link.pk]),
+        {"destination_url": "https://example.com/new"},
+        follow=True,
+    )
+
+    link.refresh_from_db()
+    content = response.content.decode()
+    assert response.status_code == 200
+    assert response.redirect_chain == [("/links/", 302)]
+    assert "alert-success" in content
+    assert "Destination updated for /Ab12Cd9." in content
+    assert "https://example.com/new" in content
+    assert link.destination_url == "https://example.com/new"
+    assert link.short_code == "Ab12Cd9"
+    assert link.owner == owner
+    assert link.click_count == 1
+    assert Click.objects.filter(short_url=link).count() == 1
+    assert link.created_at == original_created_at
+    assert link.updated_at > old_updated_at
+
+    redirect_response = client.get("/Ab12Cd9")
+    assert redirect_response.status_code == 302
+    assert redirect_response["Location"] == "https://example.com/new"
+    link.refresh_from_db()
+    assert link.click_count == 2
+
+
+def test_edit_strips_surrounding_whitespace(client):
+    owner = login_user(client)
+    link = create_link(owner)
+
+    response = client.post(
+        reverse("shortener:edit", args=[link.pk]),
+        {"destination_url": "  https://example.com/trimmed  "},
+    )
+
+    link.refresh_from_db()
+    assert response.status_code == 302
+    assert response["Location"] == "/links/"
+    assert link.destination_url == "https://example.com/trimmed"
+
+
+@pytest.mark.parametrize(
+    "invalid_url",
+    [
+        "",
+        "example.com/no-scheme",
+        "javascript:alert(1)",
+        "ftp://example.com/file",
+        "https://user:pass@example.com/",
+        "https://example.com\\path",
+        "https://example.com/\npath",
+        "https://example.com/" + "a" * MAX_DESTINATION_URL_LENGTH,
+    ],
+)
+def test_edit_rejects_invalid_destination_without_modifying_link(client, invalid_url):
+    owner = login_user(client)
+    link = create_link(
+        owner,
+        code="Ab12Cd9",
+        destination="https://example.com/original",
+    )
+    old_updated_at = link.updated_at
+
+    response = client.post(
+        reverse("shortener:edit", args=[link.pk]),
+        {"destination_url": invalid_url},
+    )
+
+    link.refresh_from_db()
+    content = response.content.decode()
+    assert response.status_code == 200
+    assert "destination_url" in response.context["form"].errors
+    assert "is-invalid" in content
+    assert link.destination_url == "https://example.com/original"
+    assert link.updated_at == old_updated_at
+
+
+def test_other_users_link_returns_404_on_edit_get_and_post(client):
+    bob = create_user(username="bob", email="bob@example.com")
+    link = create_link(
+        bob,
+        code="BOB1234",
+        destination="https://example.com/bob-original",
+    )
+    login_user(client)
+    edit_url = reverse("shortener:edit", args=[link.pk])
+
+    get_response = client.get(edit_url)
+    post_response = client.post(
+        edit_url,
+        {"destination_url": "https://evil.example/hijack"},
+    )
+
+    link.refresh_from_db()
+    assert get_response.status_code == 404
+    assert post_response.status_code == 404
+    assert link.destination_url == "https://example.com/bob-original"
+    assert link.short_code == "BOB1234"
+    assert link.owner == bob
+
+
+def test_edit_nonexistent_link_returns_404(client):
+    login_user(client)
+    missing_url = reverse("shortener:edit", args=[999999])
+
+    get_response = client.get(missing_url)
+    post_response = client.post(
+        missing_url,
+        {"destination_url": "https://example.com/missing"},
+    )
+
+    assert get_response.status_code == 404
+    assert post_response.status_code == 404
+    assert ShortURL.objects.count() == 0
+
+
+def test_edit_ignores_posted_owner_short_code_and_click_count(client):
+    alice = login_user(client)
+    bob = create_user(username="bob", email="bob@example.com")
+    link = create_link(
+        alice,
+        code="Ab12Cd9",
+        destination="https://example.com/original",
+    )
+    original_created_at = link.created_at
+
+    response = client.post(
+        reverse("shortener:edit", args=[link.pk]),
+        {
+            "destination_url": "https://example.com/updated",
+            "owner": bob.pk,
+            "short_code": "HACKED1",
+            "click_count": 999,
+            "created_at": "2000-01-01T00:00:00Z",
+        },
+    )
+
+    link.refresh_from_db()
+    assert response.status_code == 302
+    assert link.destination_url == "https://example.com/updated"
+    assert link.owner == alice
+    assert link.short_code == "Ab12Cd9"
+    assert link.click_count == 0
+    assert link.created_at == original_created_at
+    assert bob.short_urls.count() == 0
+
+
+def test_edit_post_without_csrf_token_is_rejected():
+    csrf_client = Client(enforce_csrf_checks=True)
+    owner = create_user(username="alice", email="alice@example.com")
+    link = create_link(
+        owner,
+        code="Ab12Cd9",
+        destination="https://example.com/original",
+    )
+    csrf_client.force_login(owner)
+
+    response = csrf_client.post(
+        reverse("shortener:edit", args=[link.pk]),
+        {"destination_url": "https://example.com/no-csrf"},
+    )
+
+    link.refresh_from_db()
+    assert response.status_code == 403
+    assert link.destination_url == "https://example.com/original"
+
+
+def test_edit_post_with_csrf_token_succeeds():
+    csrf_client = Client(enforce_csrf_checks=True)
+    owner = create_user(username="alice", email="alice@example.com")
+    link = create_link(
+        owner,
+        code="Ab12Cd9",
+        destination="https://example.com/original",
+    )
+    csrf_client.force_login(owner)
+    edit_url = reverse("shortener:edit", args=[link.pk])
+    page = csrf_client.get(edit_url)
+    token = page.cookies["csrftoken"].value
+
+    response = csrf_client.post(
+        edit_url,
+        {
+            "destination_url": "https://example.com/with-csrf",
+            "csrfmiddlewaretoken": token,
+        },
+    )
+
+    link.refresh_from_db()
+    assert response.status_code == 302
+    assert response["Location"] == "/links/"
+    assert link.destination_url == "https://example.com/with-csrf"
+
+
+def test_list_shows_edit_action_only_for_owners_links(client):
+    alice = login_user(client)
+    own_link = create_link(alice, code="OWN1234")
+    bob = create_user(username="bob", email="bob@example.com")
+    bob_link = create_link(bob, code="BOB1234")
+
+    response = client.get(reverse("shortener:list"))
+    content = response.content.decode()
+
+    assert response.status_code == 200
+    assert f'href="/links/{own_link.pk}/edit/"' in content
+    assert f'href="/links/{bob_link.pk}/edit/"' not in content

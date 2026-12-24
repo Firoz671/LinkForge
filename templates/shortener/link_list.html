@@ -47,12 +47,20 @@
                   </div>
                 </div>
                 <footer class="link-card__meta">
-                  <span>Created {{ link.created_at|date:"M j, Y" }}</span>
-                  <span class="link-card__code">Code <strong>{{ link.short_code }}</strong></span>
-                  <span class="link-card__clicks">
-                    <svg class="icon icon--xs" aria-hidden="true"><use href="#icon-chart"></use></svg>
-                    {{ link.click_count }} click{{ link.click_count|pluralize }}
-                  </span>
+                  <div class="link-card__stats">
+                    <span>Created {{ link.created_at|date:"M j, Y" }}</span>
+                    <span class="link-card__code">Code <strong>{{ link.short_code }}</strong></span>
+                    <span class="link-card__clicks">
+                      <svg class="icon icon--xs" aria-hidden="true"><use href="#icon-chart"></use></svg>
+                      {{ link.click_count }} click{{ link.click_count|pluralize }}
+                    </span>
+                  </div>
+                  <div class="link-card__actions">
+                    <a class="link-card__action" href="{% url 'shortener:edit' link.pk %}">
+                      <svg class="icon icon--xs" aria-hidden="true"><use href="#icon-edit"></use></svg>
+                      Edit
+                    </a>
+                  </div>
                 </footer>
               </article>
             {% endfor %}

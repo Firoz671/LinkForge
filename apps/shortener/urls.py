@@ -10,6 +10,7 @@ app_name = "shortener"
 urlpatterns = [
     path("links/", views.LinkListView.as_view(), name="list"),
     path("links/new/", views.LinkCreateView.as_view(), name="create"),
+    path("links/<int:pk>/edit/", views.LinkUpdateView.as_view(), name="edit"),
     re_path(
         rf"^(?P<short_code>{SHORT_CODE_PATTERN})$",
         views.redirect_short_url,
