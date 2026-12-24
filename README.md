@@ -115,9 +115,9 @@ Open <http://127.0.0.1:8000/> to view the landing page.
 - Static files use `/static/`, `static/` as the source directory, and `staticfiles/` as the
   production collection target.
 - `TIME_ZONE = "Asia/Dhaka"`, `LANGUAGE_CODE = "en-us"`, and `USE_TZ = True`.
-- Authentication redirect settings are reserved for later phases:
+- Authentication redirect settings:
   - `LOGIN_URL = "/accounts/login/"`
-  - `LOGIN_REDIRECT_URL = "/dashboard/"`
+  - `LOGIN_REDIRECT_URL = "/"` (landing page until the Phase IV dashboard exists)
   - `LOGOUT_REDIRECT_URL = "/"`
 - The landing page is served at the named URL `home`.
 

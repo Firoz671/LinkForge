@@ -129,11 +129,11 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 
 # Authentication redirects
-# Reserved paths for Phase II (accounts) and Phase IV (dashboard).
+# LOGIN_REDIRECT_URL points to the landing page until Phase IV adds the dashboard.
 
 LOGIN_URL = "/accounts/login/"
 
-LOGIN_REDIRECT_URL = "/dashboard/"
+LOGIN_REDIRECT_URL = "/"
 
 LOGOUT_REDIRECT_URL = "/"
 
