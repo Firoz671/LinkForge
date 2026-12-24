@@ -1,12 +1,14 @@
 # LinkForge
 
 LinkForge is a professional, portfolio-quality Django full-stack URL shortener. It turns long,
-messy URLs into clean, memorable links and will grow into a complete link management platform
-with accounts, link creation, and click analytics.
+messy URLs into clean, memorable links with user accounts, owner-scoped link management,
+reliable redirects, and automatic click tracking. A dedicated dashboard and detailed analytics
+are planned for Phase IV.
 
-> **Current status:** Phase II — Authentication & User Management. Registration, login, logout,
-> and a protected account profile are live on top of the verified foundation. URL shortening,
-> dashboards, and click analytics are not implemented yet and are clearly marked as coming soon.
+> **Current status:** Phase III — URL Shortening. Registration, login, logout, and account
+> profiles are live alongside short-link creation, editing, deletion, public redirects, click
+> tracking, and a protected link library. The dashboard and detailed analytics are not
+> implemented yet and are clearly marked as coming soon.
 
 ## Tech Stack
 
@@ -27,12 +29,13 @@ with accounts, link creation, and click analytics.
 | --- | --- | --- |
 | I | Project foundation, environment configuration, landing page | Complete |
 | II | Authentication and user accounts (`apps.accounts`) | Complete |
-| III | URL shortening (`apps.shortener`) | Planned |
+| III | URL shortening and click tracking (`apps.shortener`) | Complete |
 | IV | Dashboard and analytics (`apps.dashboard`) | Planned |
 
-`shortener` and `dashboard` remain placeholder packages until their phases begin. `accounts`
-uses Django's built-in authentication system and built-in `User` model, so no custom user model
-or extra migrations are required.
+`apps.shortener` implements short links, destination validation, public redirects,
+owner-scoped link management, click tracking, admin integration, and three migrations.
+`apps.dashboard` remains a placeholder package until Phase IV. `accounts` uses Django's built-in
+authentication system and built-in `User` model, so no custom user model is required.
 
 ## Getting Started
 
@@ -151,8 +154,21 @@ LinkForge/
 │   │   ├── urls.py
 │   │   ├── views.py
 │   │   └── migrations/__init__.py
-│   ├── shortener/         # Reserved for Phase III — URL shortening
-│   │   └── ...            # Standard Django app modules
+│   ├── shortener/         # URL shortening, redirects, and click tracking
+│   │   ├── admin.py
+│   │   ├── apps.py
+│   │   ├── codes.py
+│   │   ├── forms.py
+│   │   ├── models.py
+│   │   ├── tests.py
+│   │   ├── urls.py
+│   │   ├── validators.py
+│   │   ├── views.py
+│   │   └── migrations/
+│   │       ├── __init__.py
+│   │       ├── 0001_initial.py
+│   │       ├── 0002_alter_shorturl_destination_url.py
+│   │       └── 0003_shorturl_click_count_click.py
 │   └── dashboard/         # Reserved for Phase IV — dashboard & analytics
 │       └── ...            # Standard Django app modules
 ├── templates/
@@ -160,10 +176,14 @@ LinkForge/
 │   ├── home.html
 │   ├── partials/
 │   │   └── _icons.html
-│   └── accounts/
-│       ├── login.html
-│       ├── profile.html
-│       └── register.html
+│   ├── accounts/
+│   │   ├── login.html
+│   │   ├── profile.html
+│   │   └── register.html
+│   └── shortener/
+│       ├── link_confirm_delete.html
+│       ├── link_form.html
+│       └── link_list.html
 ├── static/
 │   ├── css/
 │   │   └── style.css
@@ -182,23 +202,28 @@ caches) are ignored by Git.
 
 ## Landing Page
 
-The landing page uses Django Templates, Bootstrap 5, and custom CSS to present the LinkForge
-product vision on top of the shared authentication-aware layout:
+The landing page uses Django Templates, Bootstrap 5, and custom CSS to present LinkForge on top
+of the shared authentication-aware layout:
 
 - Sticky, responsive navigation shared by every page. Visitors see Home, Login, and Register;
-  signed-in users see Home, their username (linking to their account), and a Logout button.
+  signed-in users see Home, Links, their username (linking to their account), and a Logout
+  button. The Links entry highlights on the link library, creation, edit, and delete pages.
   Active links are highlighted with `aria-current="page"`.
-- Hero section explaining URL shortening, with a working "Create your free account" CTA and a
-  Login link for visitors, or a "View your account" CTA for signed-in users.
-- A product preview illustration showing a long URL becoming a short link.
-- Feature cards and a three-step "How it works" section.
-- A closing call-to-action panel with working registration and login links, or an account link
-  when signed in. Link shortening is still marked as coming soon.
-- Responsive footer and mobile navigation.
+- Hero section explaining URL shortening, with working registration and login CTAs for
+  visitors, or "Shorten a URL" and "View your links" CTAs for signed-in users.
+- A product preview illustration showing a long URL becoming a seven-character short link with
+  fast redirects and click tracking.
+- Feature cards and a three-step "How it works" section describing short-link creation,
+  management, and automatic click counts.
+- A closing call-to-action panel with registration and login links for visitors, or link
+  creation and library actions when signed in. Copy notes that link shortening and click counts
+  are live while the detailed analytics dashboard is planned for a future phase.
+- Responsive footer with auth-aware links and a "What's live" list, plus mobile navigation.
 
-The UI respects reduced-motion preferences, includes a skip link, and maintains visible focus
-styles. Placement of the hero illustration and cards adapts across desktop, tablet, and mobile
-breakpoints. No URL shortening requests are live yet.
+The link library includes copy-to-clipboard buttons that use the Clipboard API with a fallback
+and show temporary "Copied" feedback. The UI respects reduced-motion preferences, includes a
+skip link, and maintains visible focus styles. Placement of the hero illustration and cards
+adapts across desktop, tablet, and mobile breakpoints.
 
 ## Authentication
 
@@ -233,7 +258,7 @@ built-in authentication system:
 ### Security measures
 
 - Built-in `User` model, session authentication, and built-in password hashing (PBKDF2);
-  no custom user model and no new migrations.
+  no custom user model and no auth-specific migrations.
 - All POST forms include CSRF tokens, and logout rejects `GET` with `405 Method Not Allowed`.
 - A shared `get_safe_next_url()` helper validates `next` values with
   `url_has_allowed_host_and_scheme()` against the current host, rejects external hosts,
@@ -242,6 +267,85 @@ built-in authentication system:
 - Login and registration templates only embed a sanitized `next` value.
 - Template autoescaping protects rendered usernames and email addresses.
 
+## URL Shortening (Phase III)
+
+Phase III adds a URL shortening engine in `apps.shortener` with owner-scoped link management,
+public redirects, click tracking, and Django admin integration.
+
+| URL | Name | Access | Purpose |
+| --- | --- | --- | --- |
+| `/links/` | `shortener:list` | Signed in | List your own short links, newest first, with click counts |
+| `/links/new/` | `shortener:create` | Signed in | Validate and shorten a destination URL |
+| `/links/<int:pk>/edit/` | `shortener:edit` | Signed in, owner only | Change the destination of an owned link |
+| `/links/<int:pk>/delete/` | `shortener:delete` | Signed in, owner only | Confirm (GET) or delete (POST) an owned link |
+| `/<short_code>` | `shortener:redirect` | Public | Redirect a seven-character code to its destination |
+| `/admin/` | `admin:index` | Staff | Inspect short links and read-only click records |
+
+Short links use paths such as `/Ab12Cd9`. The public redirect pattern is included last in
+`config/urls.py`, after the home, accounts, and admin routes, and matches only exactly seven
+ASCII letters or digits.
+
+### Models and short codes
+
+- `ShortURL` stores an `owner` foreign key to the built-in `User` model (`related_name="short_urls"`),
+  a validated `destination_url` of up to 2,048 characters, a unique seven-character `short_code`,
+  a `click_count` defaulting to zero, and created/updated timestamps. Links are ordered newest
+  first and indexed by `(owner, -created_at)`.
+- `Click` stores the linked `ShortURL` (`related_name="clicks"`, cascade delete) and an indexed
+  `clicked_at` timestamp. Click rows intentionally contain no IP address, user agent, or other
+  personal data. Clicks are ordered newest first and indexed by `(short_url, -clicked_at)`.
+- Short codes are seven case-sensitive Base62 characters from `A-Z`, `a-z`, and `0-9`, generated
+  with `django.utils.crypto.get_random_string()`. Uniqueness is enforced by the database.
+- `ShortURLManager.create_short_url()` retries collisions up to ten times, catching
+  `IntegrityError` outside the relevant atomic block so a failed insert releases its savepoint
+  before the next attempt. Exhaustion raises `ShortCodeGenerationError`, which the creation view
+  turns into a form error and logs.
+
+### Destination validation
+
+- Submitted destinations must be absolute `http://` or `https://` URLs of at most 2,048
+  characters. Scheme-less, relative, protocol-relative, and non-HTTP(S) URLs (including `ftp`,
+  `ftps`, `mailto`, `tel`, `file`, `data`, `javascript`, and `vbscript`) are rejected.
+- Embedded usernames or passwords, control characters, whitespace and newlines, backslashes,
+  malformed hosts or ports, and malformed percent-escapes are rejected. The form trims leading
+  and trailing whitespace before validation.
+- Validation is applied through `validate_destination_url()` on both the model field and the
+  form, and never fetches or probes the destination. Stored destinations are revalidated before
+  every redirect; a tampered or invalid stored URL returns `404` and is never sent as a redirect.
+- Duplicate destination URLs are allowed and each link receives its own short code.
+
+### Redirects and click tracking
+
+- Redirection is public and case-sensitive. Unknown or malformed codes return `404`, non-safe
+  HTTP methods return `405`, and query parameters such as `next` are ignored.
+- Successful redirects use `302 Found` with `Cache-Control: no-store`, applied through an
+  explicit `HttpResponseRedirect`.
+- A successful `GET` redirect records a `Click` and increments `ShortURL.click_count` with an
+  `F()` expression inside one transaction, so concurrent visits cannot lose updates. `HEAD`
+  returns the same redirect headers without recording a click. `404` responses, invalid stored
+  destinations, and rejected methods never increment the count.
+- The link library displays the stored click count. Deleting a link cascades its click records.
+
+### Link management, ownership, and CSRF
+
+- The list, create, edit, and delete views require login. Anonymous requests redirect to login
+  and return to the requested shortener page through the shared safe `next` handling.
+- `ShortURLForm` exposes only `destination_url`. The owner of a new link always comes from the
+  authenticated session, and posted `owner`, `short_code`, `click_count`, or `created_at` values
+  are ignored.
+- Editing changes only the destination. The short code, owner, click count, and creation time
+  stay intact, while `updated_at` advances. Successful creation and editing flash a confirmation
+  and redirect to `/links/`.
+- The library lists only the signed-in user's links. Edit and delete use owner-scoped querysets,
+  so requesting another user's link returns `404`.
+- Deletion uses a GET confirmation page and performs the delete only on POST with a valid CSRF
+  token. Non-GET/POST methods return `405`, and deleting a link cascades its click records.
+- All POST forms include `{% csrf_token %}`, and user-controlled destinations are autoescaped in
+  the library, edit, and delete templates.
+- `ShortURL` is registered in Django admin with code, owner, destination, click count, and
+  search/filter controls; click count and timestamps are read-only. `Click` is registered as
+  read-only: admin users cannot add, change, or delete click records.
+
 ## Development Checks
 
 Run the standard verification commands from the project root with the virtual environment
@@ -249,18 +353,19 @@ activated:
 
 ```powershell
 python manage.py check
-python manage.py makemigrations
-python manage.py migrate
-pytest
+python manage.py makemigrations --check --dry-run
+pytest -q
 ruff check .
 ruff format --check .
 ```
 
-`makemigrations` reports no changes because LinkForge uses Django's built-in `User` model and
-the custom apps do not define models yet. The migrated schema contains Django's built-in admin,
-auth, contenttypes, and sessions tables. The test suite uses a fast password hasher through
-`conftest.py` so auth tests stay quick; a dedicated test restores the production hasher list
-and verifies PBKDF2 hashing.
+`makemigrations --check --dry-run` reports no changes: Phase III's schema is captured in
+`apps/shortener/migrations/0001_initial.py` through
+`0003_shorturl_click_count_click.py`. Alongside Django's built-in admin, auth, contenttypes,
+and sessions tables, the migrated schema contains `shortener_shorturl` and `shortener_click`.
+The current test suite contains 379 tests, including 212 shortener tests. Tests use a fast
+password hasher through `conftest.py` so auth tests stay quick; a dedicated test restores the
+production hasher list and verifies PBKDF2 hashing.
 
 ## Phase I Implementation Summary
 
@@ -286,4 +391,24 @@ and verifies PBKDF2 hashing.
   open-redirect and redirect-loop prevention.
 - 165 automated pytest tests covering registration, login, logout, redirect safety, navigation,
   access control, profile privacy, messages, and CSRF enforcement.
+- Ruff linting and formatting checks passing.
+
+## Phase III Implementation Summary
+
+- `ShortURL` and `Click` models with three migrations, a collision-safe seven-character Base62
+  generator, and Django admin registrations with read-only click records.
+- Strict HTTP/HTTPS-only destination URL validation with bounded length, credential rejection,
+  unsafe-character rejection, and no outbound requests to destinations.
+- Public `302` redirects with `Cache-Control: no-store`, case-sensitive code lookup, safe-method
+  enforcement, and revalidation of stored destinations.
+- Atomic click tracking that records each `GET` redirect, increments `click_count` with `F()`,
+  and leaves `HEAD`, failed, and rejected requests uncounted.
+- Owner-scoped link library, creation, destination editing, and CSRF-protected POST deletion
+  with `404` isolation for other users' links and cascading click deletion.
+- Integrated navigation, landing page, profile actions, copy-to-clipboard buttons, and
+  responsive UI states. Link shortening and click counts are presented as live; detailed
+  analytics remain clearly marked for Phase IV.
+- 379 automated pytest tests (up from 165 at the end of Phase II), including 212 shortener
+  tests covering models, validation, redirects, click tracking, management, ownership, CSRF,
+  admin, and UI integration.
 - Ruff linting and formatting checks passing.
