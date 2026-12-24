@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Shorten a URL — LinkForge{% endblock %}
+
+{% block meta_description %}Create a clean LinkForge short link from a long destination URL.{% endblock %}
+
+{% block body_class %}links-page{% endblock %}
+
+{% block content %}
+<main id="main-content" class="links-main">
+  <section class="links-section" aria-labelledby="create-link-title">
+    <div class="container">
+      <div class="links-shell links-shell--narrow">
+        <div class="links-card link-form-card">
+          <header class="links-card__header">
+            <span class="links-card__icon" aria-hidden="true">
+              <svg class="icon" aria-hidden="true"><use href="#icon-link"></use></svg>
+            </span>
+            <p class="links-eyebrow">New short link</p>
+            <h1 class="links-title" id="create-link-title">Shorten a URL.</h1>
+            <p class="links-lead">
+              Paste a full destination URL and LinkForge will forge a clean, seven-character
+              short link for it.
+            </p>
+          </header>
+
+          <form method="post" action="{% url 'shortener:create' %}" class="link-form" novalidate>
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+              <div class="auth-alert" role="alert">
+                {% for error in form.non_field_errors %}
+                  <p class="mb-0">{{ error }}</p>
+                {% endfor %}
+              </div>
+            {% endif %}
+
+            <div class="auth-field">
+              <label class="form-label" for="{{ form.destination_url.id_for_label }}">
+                {{ form.destination_url.label }}
+              </label>
+              {{ form.destination_url }}
+              {% if form.destination_url.help_text %}
+                <div class="auth-help">{{ form.destination_url.help_text }}</div>
+              {% endif %}
+              {% for error in form.destination_url.errors %}
+                <div class="invalid-feedback d-block" role="alert">{{ error }}</div>
+              {% endfor %}
+            </div>
+
+            <div class="link-form__actions">
+              <button type="submit" class="btn btn-brand btn-lg">
+                Create short link
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+              </button>
+              <a class="btn btn-ghost btn-lg" href="{% url 'shortener:list' %}">Cancel</a>
+            </div>
+          </form>
+
+          <p class="auth-trust">
+            <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-lock"></use></svg>
+            <span>
+              Only complete http:// and https:// destinations are accepted. LinkForge validates
+              the address without visiting it.
+            </span>
+          </p>
+        </div>
+
+        <p class="auth-footnote">&copy; {% now "Y" %} LinkForge. Built for clean, confident sharing.</p>
+      </div>
+    </div>
+  </section>
+</main>
+{% endblock %}

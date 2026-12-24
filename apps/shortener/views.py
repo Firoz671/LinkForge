@@ -1,12 +1,61 @@
 """Views for the LinkForge URL shortener."""
 
+import logging
+
+from django.contrib import messages
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import ValidationError
 from django.http import Http404, HttpResponseRedirect
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse
 from django.views.decorators.http import require_safe
+from django.views.generic import CreateView, ListView
 
+from .codes import ShortCodeGenerationError
+from .forms import ShortURLForm
 from .models import ShortURL
 from .validators import validate_destination_url
+
+logger = logging.getLogger(__name__)
+
+
+class LinkListView(LoginRequiredMixin, ListView):
+    """List only the signed-in user's shortened links."""
+
+    model = ShortURL
+    template_name = "shortener/link_list.html"
+    context_object_name = "links"
+
+    def get_queryset(self):
+        return ShortURL.objects.filter(owner=self.request.user)
+
+
+class LinkCreateView(LoginRequiredMixin, CreateView):
+    """Create a short link owned by the signed-in user."""
+
+    model = ShortURL
+    form_class = ShortURLForm
+    template_name = "shortener/link_form.html"
+
+    def form_valid(self, form):
+        try:
+            self.object = ShortURL.objects.create_short_url(
+                owner=self.request.user,
+                destination_url=form.cleaned_data["destination_url"],
+            )
+        except ShortCodeGenerationError:
+            logger.warning("Short code generation failed for user %s", self.request.user.pk)
+            form.add_error(
+                None,
+                "We couldn't generate a unique short link. Please try again.",
+            )
+            return self.form_invalid(form)
+
+        short_url = self.request.build_absolute_uri(
+            reverse("shortener:redirect", args=[self.object.short_code])
+        )
+        messages.success(self.request, f"Short link created: {short_url}")
+        return redirect("shortener:list")
 
 
 @require_safe

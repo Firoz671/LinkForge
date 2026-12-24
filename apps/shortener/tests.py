@@ -9,6 +9,7 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
@@ -19,6 +20,7 @@ from apps.shortener.codes import (
     ShortCodeGenerationError,
     generate_short_code,
 )
+from apps.shortener.forms import ShortURLForm
 from apps.shortener.models import ShortURL
 from apps.shortener.validators import (
     MAX_DESTINATION_URL_LENGTH,
@@ -30,14 +32,21 @@ pytestmark = pytest.mark.django_db
 User = get_user_model()
 
 DESTINATION = "https://example.com/articles/linkforge?ref=test#section"
+PASSWORD = "Quartz-Meadow-58-Lantern"
 
 
 def create_user(username="alice", email="alice@example.com"):
     return User.objects.create_user(
         username=username,
         email=email,
-        password="Quartz-Meadow-58-Lantern",
+        password=PASSWORD,
     )
+
+
+def login_user(client, username="alice"):
+    user = create_user(username=username, email=f"{username}@example.com")
+    client.force_login(user)
+    return user
 
 
 def create_link(owner, *, code="Ab12Cd9", destination=DESTINATION):
@@ -554,3 +563,340 @@ def test_existing_routes_take_priority_over_short_links(client):
     assert client.get(reverse("accounts:login")).status_code == 200
     assert client.get(reverse("accounts:register")).status_code == 200
     assert client.get("/admin/login/").status_code == 200
+
+
+# URL creation and link list
+
+
+def test_create_url_resolves():
+    assert reverse("shortener:create") == "/links/new/"
+
+
+def test_list_url_resolves():
+    assert reverse("shortener:list") == "/links/"
+
+
+def test_create_requires_login(client):
+    get_response = client.get(reverse("shortener:create"))
+    post_response = client.post(
+        reverse("shortener:create"),
+        {"destination_url": "https://example.com/blocked"},
+    )
+
+    assert get_response.status_code == 302
+    assert get_response["Location"] == "/accounts/login/?next=/links/new/"
+    assert post_response.status_code == 302
+    assert post_response["Location"] == "/accounts/login/?next=/links/new/"
+    assert ShortURL.objects.count() == 0
+
+
+def test_list_requires_login(client):
+    response = client.get(reverse("shortener:list"))
+
+    assert response.status_code == 302
+    assert response["Location"] == "/accounts/login/?next=/links/"
+
+
+def test_login_round_trip_returns_to_create_page(client):
+    create_user(username="alice", email="alice@example.com")
+
+    protected = client.get(reverse("shortener:create"))
+    assert protected.status_code == 302
+    login_url = protected["Location"]
+    assert login_url == "/accounts/login/?next=/links/new/"
+
+    login_page = client.get(login_url)
+    assert 'name="next" value="/links/new/"' in login_page.content.decode()
+
+    logged_in = client.post(
+        login_url,
+        {
+            "username": "alice",
+            "password": PASSWORD,
+            "next": "/links/new/",
+        },
+    )
+    assert logged_in.status_code == 302
+    assert logged_in["Location"] == "/links/new/"
+
+    page = client.get(logged_in["Location"])
+    assert page.status_code == 200
+    assert "Shorten a URL." in page.content.decode()
+
+
+def test_create_page_renders_form_for_authenticated_user(client):
+    login_user(client)
+
+    response = client.get(reverse("shortener:create"))
+    content = response.content.decode()
+    template_names = [template.name for template in response.templates]
+
+    assert response.status_code == 200
+    assert "shortener/link_form.html" in template_names
+    assert "base.html" in template_names
+    assert 'action="/links/new/"' in content
+    assert 'name="destination_url"' in content
+    assert 'type="url"' in content
+    assert 'name="csrfmiddlewaretoken"' in content
+    assert "Shorten a URL." in content
+    assert "Create short link" in content
+    assert 'href="/links/"' in content
+    assert "without visiting it" in content
+
+
+def test_short_url_form_only_exposes_destination_url():
+    form = ShortURLForm()
+
+    assert list(form.fields) == ["destination_url"]
+
+
+def test_valid_creation_creates_owned_link_and_redirects_to_list(client):
+    user = login_user(client)
+
+    with patch("apps.shortener.models.generate_short_code", return_value="Ab12Cd9"):
+        response = client.post(
+            reverse("shortener:create"),
+            {"destination_url": "https://example.com/landing-page"},
+            follow=True,
+        )
+
+    link = ShortURL.objects.get()
+    assert response.status_code == 200
+    assert response.redirect_chain == [("/links/", 302)]
+    assert link.owner == user
+    assert link.destination_url == "https://example.com/landing-page"
+    assert link.short_code == "Ab12Cd9"
+    content = response.content.decode()
+    assert "Short link created: http://testserver/Ab12Cd9" in content
+    assert "alert-success" in content
+    assert "http://testserver/Ab12Cd9" in content
+    assert "https://example.com/landing-page" in content
+
+    redirect_response = client.get("/Ab12Cd9")
+    assert redirect_response.status_code == 302
+    assert redirect_response["Location"] == "https://example.com/landing-page"
+
+
+def test_creation_ignores_posted_owner_and_short_code(client):
+    alice = login_user(client)
+    bob = create_user(username="bob", email="bob@example.com")
+
+    with patch("apps.shortener.models.generate_short_code", return_value="Ab12Cd9"):
+        response = client.post(
+            reverse("shortener:create"),
+            {
+                "destination_url": "https://example.com/owned",
+                "owner": bob.pk,
+                "short_code": "HACKED1",
+                "click_count": 999,
+            },
+        )
+
+    link = ShortURL.objects.get()
+    assert response.status_code == 302
+    assert link.owner == alice
+    assert link.short_code == "Ab12Cd9"
+    assert bob.short_urls.count() == 0
+
+
+def test_creation_strips_surrounding_whitespace(client):
+    login_user(client)
+
+    with patch("apps.shortener.models.generate_short_code", return_value="Ab12Cd9"):
+        response = client.post(
+            reverse("shortener:create"),
+            {"destination_url": "  https://example.com/trimmed  "},
+        )
+
+    assert response.status_code == 302
+    assert ShortURL.objects.get().destination_url == "https://example.com/trimmed"
+
+
+def test_duplicate_destinations_receive_distinct_codes(client):
+    login_user(client)
+
+    with patch(
+        "apps.shortener.models.generate_short_code",
+        side_effect=["AAAAAAA", "BBBBBBB"],
+    ):
+        first = client.post(
+            reverse("shortener:create"),
+            {"destination_url": "https://example.com/repeated"},
+        )
+        second = client.post(
+            reverse("shortener:create"),
+            {"destination_url": "https://example.com/repeated"},
+        )
+
+    assert first.status_code == 302
+    assert second.status_code == 302
+    assert sorted(ShortURL.objects.values_list("short_code", flat=True)) == [
+        "AAAAAAA",
+        "BBBBBBB",
+    ]
+    assert ShortURL.objects.filter(destination_url="https://example.com/repeated").count() == 2
+
+
+@pytest.mark.parametrize(
+    "invalid_url",
+    [
+        "",
+        "example.com/no-scheme",
+        "//evil.example/protocol-relative",
+        "ftp://example.com/file",
+        "javascript:alert(1)",
+        "data:text/html,<script>alert(1)</script>",
+        "https://user:pass@example.com/",
+        "https://example.com\\backslash",
+        "https://example.com/\ncontrol",
+        "https://example.com/%zz",
+        "https://example.com/" + "a" * MAX_DESTINATION_URL_LENGTH,
+    ],
+)
+def test_invalid_destinations_are_rejected(client, invalid_url):
+    login_user(client)
+
+    response = client.post(
+        reverse("shortener:create"),
+        {"destination_url": invalid_url},
+    )
+
+    assert response.status_code == 200
+    assert "destination_url" in response.context["form"].errors
+    assert ShortURL.objects.count() == 0
+    assert "is-invalid" in response.content.decode()
+
+
+def test_creation_requires_destination_url(client):
+    login_user(client)
+
+    response = client.post(reverse("shortener:create"), {})
+
+    assert response.status_code == 200
+    assert "destination_url" in response.context["form"].errors
+    assert "Enter a destination URL to shorten." in response.content.decode()
+    assert ShortURL.objects.count() == 0
+
+
+def test_collision_exhaustion_shows_form_error_without_creating_link(client, caplog):
+    owner = login_user(client)
+    create_link(owner, code="AAAAAAA")
+
+    with patch("apps.shortener.models.generate_short_code", return_value="AAAAAAA"):
+        response = client.post(
+            reverse("shortener:create"),
+            {"destination_url": "https://example.com/new"},
+        )
+
+    assert response.status_code == 200
+    form = response.context["form"]
+    assert "couldn't generate a unique short link" in form.non_field_errors()[0].lower()
+    content = response.content.decode().lower()
+    assert "generate a unique short link" in content
+    assert "auth-alert" in content
+    assert ShortURL.objects.count() == 1
+    assert "Short code generation failed" in caplog.text
+
+
+def test_creation_post_without_csrf_token_is_rejected():
+    csrf_client = Client(enforce_csrf_checks=True)
+    csrf_client.force_login(create_user(username="alice", email="alice@example.com"))
+
+    response = csrf_client.post(
+        reverse("shortener:create"),
+        {"destination_url": "https://example.com/no-csrf"},
+    )
+
+    assert response.status_code == 403
+    assert ShortURL.objects.count() == 0
+
+
+def test_creation_post_with_csrf_token_succeeds():
+    csrf_client = Client(enforce_csrf_checks=True)
+    csrf_client.force_login(create_user(username="alice", email="alice@example.com"))
+    page = csrf_client.get(reverse("shortener:create"))
+    token = page.cookies["csrftoken"].value
+
+    with patch("apps.shortener.models.generate_short_code", return_value="Ab12Cd9"):
+        response = csrf_client.post(
+            reverse("shortener:create"),
+            {
+                "destination_url": "https://example.com/with-csrf",
+                "csrfmiddlewaretoken": token,
+            },
+        )
+
+    assert response.status_code == 302
+    assert response["Location"] == "/links/"
+    assert ShortURL.objects.filter(short_code="Ab12Cd9").exists()
+
+
+def test_list_shows_only_owners_links_newest_first(client):
+    alice = login_user(client)
+    bob = create_user(username="bob", email="bob@example.com")
+    older = create_link(
+        alice,
+        code="OLD1234",
+        destination="https://example.com/alice-older",
+    )
+    newer = create_link(
+        alice,
+        code="NEW1234",
+        destination="https://example.com/alice-newer",
+    )
+    create_link(
+        bob,
+        code="BOB1234",
+        destination="https://example.com/bob-private",
+    )
+    now = timezone.now()
+    ShortURL.objects.filter(pk=older.pk).update(created_at=now - timedelta(days=1))
+    ShortURL.objects.filter(pk=newer.pk).update(created_at=now)
+
+    response = client.get(reverse("shortener:list"))
+    content = response.content.decode()
+    template_names = [template.name for template in response.templates]
+
+    assert response.status_code == 200
+    assert "shortener/link_list.html" in template_names
+    assert "base.html" in template_names
+    assert list(response.context["links"]) == [newer, older]
+    assert "http://testserver/NEW1234" in content
+    assert "http://testserver/OLD1234" in content
+    assert 'href="/NEW1234"' in content
+    assert "https://example.com/alice-newer" in content
+    assert "https://example.com/alice-older" in content
+    assert content.index("https://example.com/alice-newer") < content.index(
+        "https://example.com/alice-older"
+    )
+    assert "BOB1234" not in content
+    assert "https://example.com/bob-private" not in content
+
+
+def test_list_empty_state_links_to_creation(client):
+    login_user(client)
+
+    response = client.get(reverse("shortener:list"))
+    content = response.content.decode()
+
+    assert response.status_code == 200
+    assert list(response.context["links"]) == []
+    assert "No short links yet." in content
+    assert 'href="/links/new/"' in content
+    assert "Create your first short link" in content
+
+
+def test_list_escapes_user_controlled_destination(client):
+    owner = login_user(client)
+    create_link(
+        owner,
+        code="Ab12Cd9",
+        destination="https://example.com/?q=<script>alert(1)</script>",
+    )
+
+    response = client.get(reverse("shortener:list"))
+    content = response.content.decode()
+
+    assert response.status_code == 200
+    assert "<script>alert(1)</script>" not in content
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in content
