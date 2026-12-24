@@ -27,28 +27,33 @@
             {% csrf_token %}
             {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
 
-            {% if form.non_field_errors %}
-              <div class="auth-alert" role="alert">
-                {% for error in form.non_field_errors %}
-                  <p class="mb-0">{{ error }}</p>
-                {% endfor %}
-              </div>
-            {% endif %}
+            {% include "partials/_form_errors.html" %}
 
             <div class="auth-field">
               <label class="form-label" for="{{ form.username.id_for_label }}">Username</label>
               {{ form.username }}
-              {% for error in form.username.errors %}
-                <div class="invalid-feedback d-block" role="alert">{{ error }}</div>
-              {% endfor %}
+              {% if form.username.help_text %}
+                <div id="{{ form.username.id_for_label }}_helptext" class="auth-help">{{ form.username.help_text }}</div>
+              {% endif %}
+              {% if form.username.errors %}
+                <div id="{{ form.username.id_for_label }}_error" class="invalid-feedback d-block">
+                  {% for error in form.username.errors %}
+                    <p class="mb-0">{{ error }}</p>
+                  {% endfor %}
+                </div>
+              {% endif %}
             </div>
 
             <div class="auth-field">
               <label class="form-label" for="{{ form.email.id_for_label }}">Email address</label>
               {{ form.email }}
-              {% for error in form.email.errors %}
-                <div class="invalid-feedback d-block" role="alert">{{ error }}</div>
-              {% endfor %}
+              {% if form.email.errors %}
+                <div id="{{ form.email.id_for_label }}_error" class="invalid-feedback d-block">
+                  {% for error in form.email.errors %}
+                    <p class="mb-0">{{ error }}</p>
+                  {% endfor %}
+                </div>
+              {% endif %}
             </div>
 
             <div class="auth-field">
@@ -62,11 +67,15 @@
                 </button>
               </div>
               {% if form.password1.help_text %}
-                <div class="auth-help">{{ form.password1.help_text }}</div>
+                <div id="{{ form.password1.id_for_label }}_helptext" class="auth-help">{{ form.password1.help_text }}</div>
               {% endif %}
-              {% for error in form.password1.errors %}
-                <div class="invalid-feedback d-block" role="alert">{{ error }}</div>
-              {% endfor %}
+              {% if form.password1.errors %}
+                <div id="{{ form.password1.id_for_label }}_error" class="invalid-feedback d-block">
+                  {% for error in form.password1.errors %}
+                    <p class="mb-0">{{ error }}</p>
+                  {% endfor %}
+                </div>
+              {% endif %}
             </div>
 
             <div class="auth-field">
@@ -80,11 +89,15 @@
                 </button>
               </div>
               {% if form.password2.help_text %}
-                <div class="auth-help">{{ form.password2.help_text }}</div>
+                <div id="{{ form.password2.id_for_label }}_helptext" class="auth-help">{{ form.password2.help_text }}</div>
               {% endif %}
-              {% for error in form.password2.errors %}
-                <div class="invalid-feedback d-block" role="alert">{{ error }}</div>
-              {% endfor %}
+              {% if form.password2.errors %}
+                <div id="{{ form.password2.id_for_label }}_error" class="invalid-feedback d-block">
+                  {% for error in form.password2.errors %}
+                    <p class="mb-0">{{ error }}</p>
+                  {% endfor %}
+                </div>
+              {% endif %}
             </div>
 
             <button type="submit" class="btn btn-brand btn-lg auth-submit">

@@ -50,13 +50,7 @@
           >
             {% csrf_token %}
 
-            {% if form.non_field_errors %}
-              <div class="auth-alert" role="alert">
-                {% for error in form.non_field_errors %}
-                  <p class="mb-0">{{ error }}</p>
-                {% endfor %}
-              </div>
-            {% endif %}
+            {% include "partials/_form_errors.html" %}
 
             <div class="auth-field">
               <label class="form-label" for="{{ form.destination_url.id_for_label }}">
@@ -64,11 +58,15 @@
               </label>
               {{ form.destination_url }}
               {% if form.destination_url.help_text %}
-                <div class="auth-help">{{ form.destination_url.help_text }}</div>
+                <div id="{{ form.destination_url.id_for_label }}_helptext" class="auth-help">{{ form.destination_url.help_text }}</div>
               {% endif %}
-              {% for error in form.destination_url.errors %}
-                <div class="invalid-feedback d-block" role="alert">{{ error }}</div>
-              {% endfor %}
+              {% if form.destination_url.errors %}
+                <div id="{{ form.destination_url.id_for_label }}_error" class="invalid-feedback d-block">
+                  {% for error in form.destination_url.errors %}
+                    <p class="mb-0">{{ error }}</p>
+                  {% endfor %}
+                </div>
+              {% endif %}
             </div>
 
             <div class="link-form__actions">

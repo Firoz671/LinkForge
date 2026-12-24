@@ -23,6 +23,11 @@
     });
   }
 
+  const errorSummary = document.querySelector("[data-error-summary]");
+  if (errorSummary) {
+    errorSummary.focus();
+  }
+
   document.querySelectorAll("[data-password-toggle]").forEach((toggle) => {
     const input = document.getElementById(toggle.getAttribute("data-password-toggle"));
     const wrapper = toggle.closest("[data-password-field]");
