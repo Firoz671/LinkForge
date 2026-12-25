@@ -34,6 +34,19 @@ def hash_guest_token(raw_token):
     return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
 
 
+def is_guest_shadow_user(user):
+    """Return whether ``user`` is an internal inactive guest placeholder account."""
+    return (
+        isinstance(getattr(user, "username", None), str)
+        and user.username.startswith(GUEST_SHADOW_USERNAME_PREFIX)
+        and user.email == ""
+        and user.is_active is False
+        and user.is_staff is False
+        and user.is_superuser is False
+        and not user.has_usable_password()
+    )
+
+
 def guest_ttl():
     """Return the configured sliding guest management lifetime."""
     return timedelta(days=settings.GUEST_SESSION_TTL_DAYS)

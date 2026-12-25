@@ -3,7 +3,10 @@
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from django.contrib.auth.hashers import UNUSABLE_PASSWORD_PREFIX
+from django.db.models import Q
 
+from .guest import GUEST_SHADOW_USERNAME_PREFIX
 from .models import GuestProfile, RateLimitBucket
 
 User = get_user_model()
@@ -18,7 +21,17 @@ class LinkForgeUserAdmin(BaseUserAdmin):
     """Manage registered accounts while hiding guest shadow users."""
 
     def get_queryset(self, request):
-        return super().get_queryset(request).filter(guest_profile__isnull=True)
+        hidden_shadow_users = Q(
+            username__startswith=GUEST_SHADOW_USERNAME_PREFIX,
+            email="",
+            is_active=False,
+            is_staff=False,
+            is_superuser=False,
+            password__startswith=UNUSABLE_PASSWORD_PREFIX,
+        )
+        # Shadow users whose expired profile was cleaned up may still own live
+        # links. They remain hidden using the internal guest placeholder shape.
+        return super().get_queryset(request).exclude(hidden_shadow_users)
 
 
 @admin.register(GuestProfile)
