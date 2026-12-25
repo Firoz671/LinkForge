@@ -25,7 +25,7 @@
             {% else %}
               <p class="links-lead">
                 Review the links created in this guest session. Only links owned by this session
-                appear here. Create a free account to keep them permanently.
+                appear here. Sign in or create a free account to claim them permanently.
               </p>
             {% endif %}
           </div>
@@ -36,6 +36,10 @@
                 <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-chart"></use></svg>
               </a>
             {% else %}
+              <a class="btn btn-ghost btn-lg" href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}">
+                Sign in to claim
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-log-in"></use></svg>
+              </a>
               <a class="btn btn-ghost btn-lg" href="{% url 'accounts:register' %}">
                 Create free account
                 <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-user-plus"></use></svg>

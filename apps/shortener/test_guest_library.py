@@ -107,6 +107,8 @@ def test_guest_library_lists_only_own_links_with_guest_analytics_links(client):
     assert "https://example.com/registered" not in content
     assert "https://example.com/other-guest" not in content
     assert "Create free account" in content
+    assert "Sign in to claim" in content
+    assert 'href="/accounts/login/?next=/links/"' in content
     assert 'href="/accounts/register/"' in content
     assert 'href="/dashboard/analytics/"' not in content
     assert f'href="/dashboard/links/{own_link.pk}/"' not in content

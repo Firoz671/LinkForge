@@ -106,6 +106,12 @@ def guest_session_key_hash(raw_token):
     return hash_rate_limit_key("guest-session", raw_token)
 
 
+def account_key_hash(user):
+    """Return the HMAC hash used to rate limit a signed-in account."""
+    user_id = getattr(user, "pk", user)
+    return hash_rate_limit_key("account", str(user_id))
+
+
 def _window_start(now, window_seconds):
     epoch = int(now.timestamp())
     aligned_epoch = epoch - (epoch % window_seconds)

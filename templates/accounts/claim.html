@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}Claim your guest links — LinkForge{% endblock %}
+
+{% block meta_description %}Move the short links created in this guest session into your LinkForge account without losing short codes or click history.{% endblock %}
+
+{% block body_class %}auth-page{% endblock %}
+
+{% block content %}
+<main id="main-content" class="auth-main">
+  <section class="auth-section" aria-labelledby="claim-title">
+    <div class="container">
+      <div class="auth-shell">
+        <div class="auth-card claim-card">
+          <header class="auth-card__header">
+            <span class="auth-card__icon" aria-hidden="true">
+              <svg class="icon" aria-hidden="true"><use href="#icon-link"></use></svg>
+            </span>
+            <p class="auth-card__eyebrow">Guest links found</p>
+            <h1 class="auth-card__title" id="claim-title">Claim your guest links.</h1>
+            <p class="auth-card__lead">
+              This browser session has {{ pending_link_count }} guest
+              link{{ pending_link_count|pluralize }} ready to move into
+              <strong>{{ user.username }}</strong>. Claiming keeps the same short codes,
+              destinations, and click history.
+            </p>
+          </header>
+
+          {% if claim_error %}
+            <div class="auth-alert" role="alert">{{ claim_error }}</div>
+          {% endif %}
+
+          <div class="claim-summary">
+            <div class="claim-summary__header">
+              <h2 class="claim-summary__title">Ready to claim</h2>
+              <p class="claim-summary__meta">
+                {{ pending_link_count }} link{{ pending_link_count|pluralize }} &middot;
+                {{ total_pending_clicks }} click{{ total_pending_clicks|pluralize }} all time
+              </p>
+            </div>
+            <ul class="claim-list">
+              {% for link in pending_links %}
+                <li class="claim-list__item">
+                  <div class="claim-list__primary">
+                    <span class="claim-list__code">/{{ link.short_code }}</span>
+                    <span class="claim-list__destination">{{ link.destination_url }}</span>
+                  </div>
+                  <span class="claim-list__clicks">
+                    {{ link.click_count }} click{{ link.click_count|pluralize }}
+                  </span>
+                </li>
+              {% endfor %}
+            </ul>
+          </div>
+
+          <form method="post" action="{% url 'accounts:claim' %}" class="auth-form claim-form">
+            {% csrf_token %}
+            {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+            <button
+              type="submit"
+              class="btn btn-brand btn-lg auth-submit"
+              data-pending-label="Claiming links..."
+            >
+              <span data-submit-label>Claim {{ pending_link_count }} link{{ pending_link_count|pluralize }}</span>
+              <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+            </button>
+          </form>
+
+          <div class="claim-secondary">
+            <a class="btn btn-ghost" href="{{ skip_url }}">Not now</a>
+            <p class="claim-secondary__note">
+              Not now keeps these links in this guest session while it remains active.
+            </p>
+          </div>
+
+          <p class="auth-trust">
+            <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-shield"></use></svg>
+            <span>
+              Claiming only works from this signed-in browser session and moves every guest link
+              in one step.
+            </span>
+          </p>
+        </div>
+
+        <p class="auth-footnote">&copy; {% now "Y" %} LinkForge. Built for clean, confident sharing.</p>
+      </div>
+    </div>
+  </section>
+</main>
+{% endblock %}

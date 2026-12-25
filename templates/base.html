@@ -72,6 +72,23 @@
   </header>
   {% endwith %}
 
+  {% if pending_guest_claim_count and request.resolver_match.view_name != 'accounts:claim' %}
+    <div class="claim-banner">
+      <div class="container">
+        <div class="alert alert-info d-flex flex-column flex-md-row align-items-md-center justify-content-md-between gap-2 gap-md-3 mb-0">
+          <p class="mb-0">
+            You have <strong>{{ pending_guest_claim_count }}</strong> guest
+            link{{ pending_guest_claim_count|pluralize }} ready to claim from this browser session.
+          </p>
+          <a class="btn btn-brand btn-sm flex-shrink-0" href="{% url 'accounts:claim' %}">
+            Claim guest links
+            <svg class="icon icon--xs" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+          </a>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
   {% if messages %}
     <div class="flash-messages">
       <div class="container">

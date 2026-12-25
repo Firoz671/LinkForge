@@ -13,6 +13,7 @@ from django.template.loader import render_to_string
 from django.test import Client, RequestFactory
 from django.urls import reverse
 
+from apps.accounts.guest import GUEST_TOKEN_SESSION_KEY, create_guest_identity
 from apps.shortener.models import ShortURL
 
 pytestmark = pytest.mark.django_db
@@ -173,6 +174,22 @@ def rendered_pages(client):
         response = client.get(url)
         assert response.status_code == 200
         pages[name] = response.content.decode()
+
+    claim_client = Client()
+    claim_profile, claim_token = create_guest_identity()
+    claim_link = ShortURL.objects.create(
+        owner=claim_profile.user,
+        destination_url=DESTINATION,
+        short_code="ClaimA1",
+    )
+    claim_link.record_click()
+    claim_client.force_login(user)
+    claim_session = claim_client.session
+    claim_session[GUEST_TOKEN_SESSION_KEY] = claim_token
+    claim_session.save()
+    response = claim_client.get(reverse("accounts:claim"))
+    assert response.status_code == 200
+    pages["claim"] = response.content.decode()
 
     return pages
 

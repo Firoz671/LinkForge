@@ -1333,6 +1333,25 @@ svg {
   color: var(--lf-blue-700);
 }
 
+.claim-banner {
+  padding-top: 1rem;
+}
+
+.claim-banner .alert {
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--lf-blue-100);
+  border-radius: 0.9rem;
+  background-color: var(--lf-blue-50);
+  color: var(--lf-blue-700);
+  font-size: 0.92rem;
+  font-weight: 600;
+  box-shadow: var(--lf-shadow-sm);
+}
+
+.claim-banner .btn {
+  white-space: nowrap;
+}
+
 /* Authentication pages
    ========================================================================== */
 
@@ -1619,6 +1638,120 @@ svg {
   font-size: 0.8rem;
   font-weight: 500;
   text-align: center;
+}
+
+/* Guest claim page
+   ========================================================================== */
+
+.claim-card {
+  max-width: 38rem;
+}
+
+.claim-summary {
+  margin-bottom: 1.35rem;
+  overflow: hidden;
+  border: 1px solid var(--lf-border);
+  border-radius: 1rem;
+  background-color: #fbfcff;
+}
+
+.claim-summary__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 1rem;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--lf-border);
+}
+
+.claim-summary__title {
+  margin: 0;
+  color: var(--lf-ink);
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.claim-summary__meta {
+  margin: 0;
+  color: var(--lf-slate-600);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.claim-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.claim-list__item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem 1rem;
+}
+
+.claim-list__item + .claim-list__item {
+  border-top: 1px solid var(--lf-border);
+}
+
+.claim-list__primary {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.claim-list__code {
+  color: var(--lf-indigo-700);
+  font-size: 0.88rem;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.claim-list__destination {
+  color: var(--lf-slate-600);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.claim-list__clicks {
+  flex-shrink: 0;
+  color: var(--lf-slate-600);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.claim-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1rem;
+  margin-top: 1rem;
+}
+
+.claim-secondary__note {
+  flex: 1 1 15rem;
+  margin: 0;
+  color: var(--lf-slate-600);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 479.98px) {
+  .claim-list__item {
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .claim-secondary .btn {
+    width: 100%;
+  }
 }
 
 /* Account page
